@@ -77,7 +77,6 @@ pythonpath = ["src"]
 source = ["src/clinsearch"]
 branch = true
 omit = [
-    "src/clinsearch/data/*",
     "src/clinsearch/indexing/*",
     "src/clinsearch/retrieval/*",
     "src/clinsearch/reranking/*",
