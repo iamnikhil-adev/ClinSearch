@@ -104,3 +104,21 @@ class PubMedAPIError(PubMedError):
 
 class PubMedResponseError(PubMedError):
     """Raised when NCBI response body cannot be decoded or lacks expected structure."""
+
+
+class PubMedParseError(PubMedError):
+    """Raised when XML parsing of a PubMed document or set fails."""
+
+
+class PubMedRecordParseError(PubMedParseError):
+    """Raised when parsing or validating an individual PubMed record fails.
+
+    Contains the record's PMID (if known) and a concise, safe failure reason.
+    Does not dump raw XML payloads.
+    """
+
+    def __init__(self, reason: str, pmid: str | None = None) -> None:
+        self.reason = reason
+        self.pmid = pmid
+        prefix = f"Record PMID {pmid}: " if pmid else "Record: "
+        super().__init__(f"{prefix}{reason}")

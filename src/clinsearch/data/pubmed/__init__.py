@@ -18,7 +18,9 @@ from clinsearch.data.pubmed.exceptions import (
     PubMedConfigurationError,
     PubMedError,
     PubMedHTTPError,
+    PubMedParseError,
     PubMedRateLimitError,
+    PubMedRecordParseError,
     PubMedRequestError,
     PubMedResponseError,
     PubMedServerError,
@@ -30,6 +32,7 @@ from clinsearch.data.pubmed.models import (
     PubMedSearchResult,
     RawPubMedResponse,
 )
+from clinsearch.data.pubmed.parser import PubMedArticleParser
 from clinsearch.data.pubmed.raw_store import RawPubMedStore
 
 __all__ = [
@@ -41,12 +44,15 @@ __all__ = [
     "ESearchErrorList",
     "ESearchWarningList",
     "PubMedAPIError",
+    "PubMedArticleParser",
     "PubMedClient",
     "PubMedConfig",
     "PubMedConfigurationError",
     "PubMedError",
     "PubMedHTTPError",
+    "PubMedParseError",
     "PubMedRateLimitError",
+    "PubMedRecordParseError",
     "PubMedRequestError",
     "PubMedResponseError",
     "PubMedSearchResult",
