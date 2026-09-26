@@ -1,0 +1,32 @@
+{
+  "dataset_id": "clinsearch_eval_v1",
+  "version": "1.0.0",
+  "judgment_level": "document",
+  "qrels": [
+    {
+      "query_id": "q1",
+      "target_id": "doc_covid_treatment",
+      "relevance": 2
+    },
+    {
+      "query_id": "q1",
+      "target_id": "doc_paxlovid_efficacy",
+      "relevance": 1
+    },
+    {
+      "query_id": "q1",
+      "target_id": "doc_irrelevant_cardio",
+      "relevance": 0
+    },
+    {
+      "query_id": "q2",
+      "target_id": "doc_tp53_oncology",
+      "relevance": 2
+    },
+    {
+      "query_id": "q2",
+      "target_id": "doc_brca1_oncology",
+      "relevance": 1
+    }
+  ]
+}
