@@ -1,5 +1,6 @@
-"""Domain models representing NCBI ESearch results and diagnostics."""
+"""Domain models representing NCBI ESearch and EFetch results and diagnostics."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -113,3 +114,68 @@ class PubMedSearchResult(BaseModel):
         if isinstance(v, (list, tuple)):
             return tuple(str(item) for item in v)
         return (str(v),)
+
+
+class RawPubMedResponse(BaseModel):
+    """Raw byte payload returned by NCBI EFetch with request provenance.
+
+    Pure transport/data value object with strict immutability and no
+    filesystem side effects.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    raw_content: bytes = Field(
+        description="Exact raw wire bytes as returned by NCBI EFetch.",
+    )
+    content_type: str = Field(
+        description="Content-Type header value returned by server.",
+    )
+    status_code: int = Field(
+        default=200,
+        description="HTTP status code returned by server.",
+    )
+    requested_pmids: tuple[str, ...] = Field(
+        default=(),
+        description="Immutable tuple of PMIDs requested in this batch.",
+    )
+    response_size_bytes: int = Field(
+        description="Exact byte length of the raw response payload.",
+    )
+    fetched_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        description="UTC timestamp when the response was retrieved.",
+    )
+    batch_index: int = Field(
+        default=0,
+        ge=0,
+        description="Zero-based index of this batch within a multi-batch fetch.",
+    )
+    total_batches: int = Field(
+        default=1,
+        ge=1,
+        description="Total batches in the multi-batch fetch operation.",
+    )
+    webenv: str | None = Field(
+        default=None,
+        description="History server WebEnv identifier if retrieved from session.",
+    )
+    query_key: str | None = Field(
+        default=None,
+        description="History server query_key identifier if retrieved from session.",
+    )
+
+    @field_validator("requested_pmids", mode="before")
+    @classmethod
+    def coerce_requested_pmids(cls, v: Any) -> tuple[str, ...]:
+        """Ensure requested_pmids is converted to an immutable tuple of strings."""
+        if v is None:
+            return ()
+        if isinstance(v, (list, tuple)):
+            return tuple(str(item) for item in v)
+        return (str(v),)
+
+    @property
+    def text(self) -> str:
+        """Convenience property decoding raw_content as UTF-8 with replacement."""
+        return self.raw_content.decode("utf-8", errors="replace")

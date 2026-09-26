@@ -1,5 +1,11 @@
 """NCBI / PubMed API client package for ClinSearch."""
 
+from clinsearch.data.pubmed.batch import (
+    DEFAULT_BATCH_SIZE,
+    MAX_BATCH_SIZE,
+    chunk_pmids,
+    normalize_pmid,
+)
 from clinsearch.data.pubmed.client import PubMedClient
 from clinsearch.data.pubmed.config import (
     NCBI_AUTHENTICATED_RPS_CEILING,
@@ -22,9 +28,13 @@ from clinsearch.data.pubmed.models import (
     ESearchErrorList,
     ESearchWarningList,
     PubMedSearchResult,
+    RawPubMedResponse,
 )
+from clinsearch.data.pubmed.raw_store import RawPubMedStore
 
 __all__ = [
+    "DEFAULT_BATCH_SIZE",
+    "MAX_BATCH_SIZE",
     "NCBI_AUTHENTICATED_RPS_CEILING",
     "NCBI_UNAUTHENTICATED_RPS_CEILING",
     "PUBMED_DATABASE",
@@ -42,4 +52,8 @@ __all__ = [
     "PubMedSearchResult",
     "PubMedServerError",
     "PubMedTimeoutError",
+    "RawPubMedResponse",
+    "RawPubMedStore",
+    "chunk_pmids",
+    "normalize_pmid",
 ]

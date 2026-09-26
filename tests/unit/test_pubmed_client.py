@@ -1,11 +1,18 @@
 """Unit tests for NCBI / PubMed ESearch client, configuration, and rate limiting."""
 
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
 from pydantic import ValidationError
 
+from clinsearch.data.pubmed.batch import (
+    DEFAULT_BATCH_SIZE,
+    MAX_BATCH_SIZE,
+    chunk_pmids,
+    normalize_pmid,
+)
 from clinsearch.data.pubmed.client import PubMedClient
 from clinsearch.data.pubmed.config import (
     NCBI_AUTHENTICATED_RPS_CEILING,
@@ -27,8 +34,10 @@ from clinsearch.data.pubmed.models import (
     ESearchErrorList,
     ESearchWarningList,
     PubMedSearchResult,
+    RawPubMedResponse,
 )
 from clinsearch.data.pubmed.rate_limiter import RateLimiter
+from clinsearch.data.pubmed.raw_store import RawPubMedStore
 
 # ---------------------------------------------------------------------------
 # Test Fixtures & Deterministic Clock Helpers
@@ -70,7 +79,7 @@ def valid_config() -> PubMedConfig:
 
 def test_missing_email_raises_validation_error() -> None:
     with pytest.raises(ValidationError) as exc_info:
-        PubMedConfig()  # type: ignore[call-arg]
+        PubMedConfig(_env_file=None)  # type: ignore[call-arg]
     assert "email" in str(exc_info.value)
 
 
@@ -965,3 +974,773 @@ def test_rate_limit_invalid_retry_after_header_falls_back_to_backoff(
     assert result.count == 1
     assert call_count == 2
     assert fake_clock.sleep_calls[0] == pytest.approx(0.5)
+
+
+# ---------------------------------------------------------------------------
+# 12. M1.3: PMID Normalization & Batch Chunking
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_pmid_valid() -> None:
+    assert normalize_pmid("12345") == "12345"
+    assert normalize_pmid("  67890  ") == "67890"
+    assert normalize_pmid("PMID:99999") == "99999"
+    assert normalize_pmid("pmid:11111") == "11111"
+    assert normalize_pmid("PMID:  22222 ") == "22222"
+
+
+@pytest.mark.parametrize(
+    "bad_pmid",
+    [
+        None,
+        "",
+        "   ",
+        "0",
+        "01234",
+        "-5",
+        "abc",
+        "PMID:",
+        "123.45",
+        "123 456",
+    ],
+)
+def test_normalize_pmid_invalid(bad_pmid: object) -> None:
+    with pytest.raises(ValueError):
+        normalize_pmid(bad_pmid)
+
+
+def test_chunk_pmids_semantics() -> None:
+    assert DEFAULT_BATCH_SIZE == 200
+    assert MAX_BATCH_SIZE == 500
+
+    # Empty input
+    assert chunk_pmids([], batch_size=200) == []
+
+    # Fewer than batch_size
+    pmids = ["1", "2", "3"]
+    batches = chunk_pmids(pmids, batch_size=10)
+    assert batches == [("1", "2", "3")]
+
+    # Exact batch_size
+    pmids_20 = [str(i) for i in range(1, 21)]
+    batches_20 = chunk_pmids(pmids_20, batch_size=20)
+    assert len(batches_20) == 1
+    assert len(batches_20[0]) == 20
+
+    # Remainder
+    pmids_25 = [str(i) for i in range(1, 26)]
+    batches_25 = chunk_pmids(pmids_25, batch_size=20)
+    assert len(batches_25) == 2
+    assert len(batches_25[0]) == 20
+    assert len(batches_25[1]) == 5
+    assert batches_25[0] == tuple(str(i) for i in range(1, 21))
+    assert batches_25[1] == tuple(str(i) for i in range(21, 26))
+
+    # Duplicates are preserved at low-level chunking
+    dups = ["1", "2", "1", "3", "2"]
+    assert chunk_pmids(dups, batch_size=5) == [("1", "2", "1", "3", "2")]
+
+
+@pytest.mark.parametrize("bad_size", [0, -1, MAX_BATCH_SIZE + 1])
+def test_chunk_pmids_invalid_size(bad_size: int) -> None:
+    with pytest.raises(ValueError):
+        chunk_pmids(["1", "2"], batch_size=bad_size)
+
+
+# ---------------------------------------------------------------------------
+# 13. M1.3: EFetch Method Selection (GET vs POST)
+# ---------------------------------------------------------------------------
+
+SAMPLE_PUBMED_XML = b"""<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2024//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_240101.dtd">
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation Status="MEDLINE" Owner="NLM">
+      <PMID Version="1">42796321</PMID>
+      <Article PubModel="Print-Electronic">
+        <ArticleTitle>Deep learning in thoracic radiology.</ArticleTitle>
+      </Article>
+    </MedlineCitation>
+  </PubmedArticle>
+</PubmedArticleSet>
+"""
+
+
+def test_efetch_uses_get_for_small_batch(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    method_used = ""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal method_used
+        method_used = request.method
+        assert request.method == "GET"
+        assert request.url.params["db"] == "pubmed"
+        assert request.url.params["retmode"] == "xml"
+        assert request.url.params["id"] == "42796321,42796287"
+        assert request.url.params["tool"] == "test-clinsearch"
+        assert request.url.params["email"] == "developer@example.org"
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    resp = client.fetch_batch(["42796321", "42796287"])
+    assert method_used == "GET"
+    assert resp.raw_content == SAMPLE_PUBMED_XML
+    assert resp.response_size_bytes == len(SAMPLE_PUBMED_XML)
+    assert resp.requested_pmids == ("42796321", "42796287")
+    assert resp.status_code == 200
+    assert "Deep learning in thoracic radiology" in resp.text
+
+
+def test_efetch_uses_get_for_exactly_200_pmids(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    method_used = ""
+    pmids = [str(1000 + i) for i in range(200)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal method_used
+        method_used = request.method
+        assert request.method == "GET"
+        assert request.url.params["id"] == ",".join(pmids)
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    resp = client.fetch_batch(pmids)
+    assert method_used == "GET"
+    assert len(resp.requested_pmids) == 200
+
+
+def test_efetch_uses_post_for_201_pmids(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    method_used = ""
+    content_type_header = ""
+    pmids = [str(1000 + i) for i in range(201)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal method_used, content_type_header
+        method_used = request.method
+        content_type_header = request.headers.get("content-type", "")
+        assert request.method == "POST"
+        assert "application/x-www-form-urlencoded" in content_type_header
+        # Query params in URL should be empty; data should be form-encoded in request.content
+        assert "id" not in request.url.params
+        body_text = request.content.decode("utf-8")
+        assert "db=pubmed" in body_text
+        assert "retmode=xml" in body_text
+        assert "tool=test-clinsearch" in body_text
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    resp = client.fetch_batch(pmids)
+    assert method_used == "POST"
+    assert len(resp.requested_pmids) == 201
+
+
+def test_efetch_uses_post_for_500_pmids(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    method_used = ""
+    pmids = [str(1000 + i) for i in range(500)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal method_used
+        method_used = request.method
+        assert request.method == "POST"
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    resp = client.fetch_batch(pmids)
+    assert method_used == "POST"
+    assert len(resp.requested_pmids) == 500
+
+
+def test_efetch_rejects_empty_pmids(valid_config: PubMedConfig) -> None:
+    client = PubMedClient(valid_config)
+    with pytest.raises(PubMedRequestError, match="must not be empty"):
+        client.fetch_batch([])
+
+
+def test_efetch_rejects_exceeding_max_batch_size(valid_config: PubMedConfig) -> None:
+    client = PubMedClient(valid_config)
+    oversized = [str(i) for i in range(1, MAX_BATCH_SIZE + 2)]
+    with pytest.raises(PubMedRequestError, match="exceeds maximum configured limit"):
+        client.fetch_batch(oversized)
+
+
+# ---------------------------------------------------------------------------
+# 14. M1.3: Multi-Batch Fetching, Deduplication, and Fail-Fast
+# ---------------------------------------------------------------------------
+
+
+def test_fetch_by_pmids_deduplication_and_multi_batch(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    calls: list[list[str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        ids = request.url.params["id"].split(",")
+        calls.append(ids)
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    # 5 IDs with duplicates: "1", "2", "1", "3", "2", "4", "5"
+    input_pmids = ["PMID:1", "2", "1", "3", "PMID:2", "4", "5"]
+    # With batch_size=2 and deduplicate=True: unique IDs are ["1", "2", "3", "4", "5"]
+    # Batches: ["1", "2"], ["3", "4"], ["5"] (3 batches)
+    responses = client.fetch_by_pmids(input_pmids, batch_size=2, deduplicate=True)
+
+    assert len(responses) == 3
+    assert len(calls) == 3
+    assert calls[0] == ["1", "2"]
+    assert calls[1] == ["3", "4"]
+    assert calls[2] == ["5"]
+    assert responses[0].batch_index == 0
+    assert responses[0].total_batches == 3
+    assert responses[1].batch_index == 1
+    assert responses[2].batch_index == 2
+
+
+def test_fetch_by_pmids_without_deduplication(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    calls: list[list[str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        ids = request.url.params["id"].split(",")
+        calls.append(ids)
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    input_pmids = ["1", "1", "2"]
+    responses = client.fetch_by_pmids(input_pmids, batch_size=2, deduplicate=False)
+
+    assert len(responses) == 2
+    assert calls[0] == ["1", "1"]
+    assert calls[1] == ["2"]
+
+
+def test_fetch_by_pmids_empty_returns_empty(valid_config: PubMedConfig) -> None:
+    client = PubMedClient(valid_config)
+    assert client.fetch_by_pmids([]) == []
+
+
+def test_fetch_by_pmids_middle_batch_failure_fails_fast(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        # Batch 1 (attempt 1): success
+        if request.url.params["id"] == "1,2":
+            return httpx.Response(200, content=SAMPLE_PUBMED_XML)
+        # Batch 2: persistent 500 error
+        return httpx.Response(500, text="Internal Server Error")
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+        rng_fn=lambda: 0.0,
+    )
+
+    input_pmids = ["1", "2", "3", "4", "5", "6"]  # 3 batches of 2
+    with pytest.raises(PubMedRequestError) as exc_info:
+        client.fetch_by_pmids(input_pmids, batch_size=2)
+
+    # Failure must occur on batch 2 of 3 with 2 PMIDs
+    msg = str(exc_info.value)
+    assert "EFetch batch 2/3 failed (2 PMIDs)" in msg
+    # Batch 1 took 1 call, Batch 2 took 1 initial + 3 retries = 4 calls. Batch 3 was never called.
+    assert call_count == 5
+
+
+# ---------------------------------------------------------------------------
+# 15. M1.3: History Server EFetch
+# ---------------------------------------------------------------------------
+
+
+def test_fetch_from_history_success(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.params["db"] == "pubmed"
+        assert request.url.params["retmode"] == "xml"
+        assert request.url.params["WebEnv"] == "NCID_1_HISTORY_KEY"
+        assert request.url.params["query_key"] == "2"
+        assert request.url.params["retstart"] == "10"
+        assert request.url.params["retmax"] == "50"
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    resp = client.fetch_from_history(
+        webenv="NCID_1_HISTORY_KEY",
+        query_key="2",
+        retstart=10,
+        retmax=50,
+    )
+
+    assert resp.raw_content == SAMPLE_PUBMED_XML
+    assert resp.webenv == "NCID_1_HISTORY_KEY"
+    assert resp.query_key == "2"
+    assert resp.requested_pmids == ()
+
+
+@pytest.mark.parametrize(
+    ("bad_webenv", "bad_key"),
+    [
+        ("", "1"),
+        ("   ", "1"),
+        ("NCID_1", ""),
+        ("NCID_1", "   "),
+    ],
+)
+def test_fetch_from_history_invalid_keys(
+    valid_config: PubMedConfig, bad_webenv: str, bad_key: str
+) -> None:
+    client = PubMedClient(valid_config)
+    with pytest.raises(PubMedRequestError):
+        client.fetch_from_history(webenv=bad_webenv, query_key=bad_key)
+
+
+@pytest.mark.parametrize("bad_retstart", [-1, -10])
+def test_fetch_from_history_negative_retstart(
+    valid_config: PubMedConfig, bad_retstart: int
+) -> None:
+    client = PubMedClient(valid_config)
+    with pytest.raises(PubMedRequestError, match="retstart must be non-negative"):
+        client.fetch_from_history("NCID_1", "1", retstart=bad_retstart)
+
+
+@pytest.mark.parametrize("bad_retmax", [0, -1, 10001])
+def test_fetch_from_history_invalid_retmax(valid_config: PubMedConfig, bad_retmax: int) -> None:
+    client = PubMedClient(valid_config)
+    with pytest.raises(PubMedRequestError, match="retmax must be between 1 and 10000"):
+        client.fetch_from_history("NCID_1", "1", retmax=bad_retmax)
+
+
+# ---------------------------------------------------------------------------
+# 16. M1.3: Response Validation & Payload Verification
+# ---------------------------------------------------------------------------
+
+
+def test_efetch_empty_body_raises_response_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=b"   "))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    with pytest.raises(PubMedResponseError, match="empty response body"):
+        client.fetch_batch(["123"])
+
+
+def test_efetch_html_document_raises_response_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    html_content = b"<!DOCTYPE html><html><body>Error 503 Backend Timeout</body></html>"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=html_content))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    with pytest.raises(PubMedResponseError, match="HTML"):
+        client.fetch_batch(["123"])
+
+
+def test_efetch_ncbi_error_xml_raises_api_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    err_xml = b"<eFetchResult><ERROR>UID list empty or malformed</ERROR></eFetchResult>"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=err_xml))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    with pytest.raises(PubMedAPIError, match="UID list empty or malformed"):
+        client.fetch_batch(["123"])
+
+
+def test_efetch_top_level_error_tag_raises_api_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    err_xml = b"<ERROR>Service is temporarily unavailable</ERROR>"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=err_xml))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    with pytest.raises(PubMedAPIError, match="Service is temporarily unavailable"):
+        client.fetch_batch(["123"])
+
+
+def test_efetch_xml_with_word_error_in_abstract_succeeds(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    # Verify that legitimate biomedical text containing the substring "error" is NOT rejected
+    xml_with_error_word = b"""<?xml version="1.0" encoding="utf-8"?>
+    <PubmedArticleSet>
+      <PubmedArticle>
+        <MedlineCitation Status="MEDLINE" Owner="NLM">
+          <PMID Version="1">99999999</PMID>
+          <Article>
+            <ArticleTitle>Diagnostic error rates in radiology interpretation</ArticleTitle>
+            <Abstract><AbstractText>Standard error margin was 2.3%.</AbstractText></Abstract>
+          </Article>
+        </MedlineCitation>
+      </PubmedArticle>
+    </PubmedArticleSet>
+    """
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=xml_with_error_word))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    resp = client.fetch_batch(["99999999"])
+    assert resp.raw_content == xml_with_error_word
+    assert "Diagnostic error rates" in resp.text
+
+
+def test_efetch_unexpected_root_tag_raises_response_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    xml_bad_root = b"<UnexpectedDocument><Record/></UnexpectedDocument>"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=xml_bad_root))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+    with pytest.raises(PubMedResponseError, match="Unexpected XML root element"):
+        client.fetch_batch(["123"])
+
+
+# ---------------------------------------------------------------------------
+# 17. M1.3: Content-Addressed Raw Store (RawPubMedStore)
+# ---------------------------------------------------------------------------
+
+
+def test_raw_pubmed_store_deterministic_and_atomic(tmp_path: Path) -> None:
+    store = RawPubMedStore(tmp_path / "raw_pubmed")
+    assert store.base_dir == (tmp_path / "raw_pubmed").resolve()
+
+    content = b"<PubmedArticleSet><PMID>12345</PMID></PubmedArticleSet>"
+    resp = RawPubMedResponse(
+        raw_content=content,
+        content_type="application/xml",
+        status_code=200,
+        requested_pmids=("12345",),
+        response_size_bytes=len(content),
+    )
+
+    # 1. Deterministic hashing: target path depends strictly on SHA-256
+    expected_hash = store.compute_hash(content)
+    expected_path = store.base_dir / f"{expected_hash}.xml"
+    assert store.get_target_path(content) == expected_path
+
+    # 2. First write creates file
+    saved_path = store.save(resp)
+    assert saved_path == expected_path
+    assert saved_path.exists()
+    assert saved_path.read_bytes() == content
+
+    # 3. Overwrite protection: raises FileExistsError if exists and overwrite=False
+    with pytest.raises(FileExistsError, match="already exists"):
+        store.save(resp, overwrite=False, exist_ok=False)
+
+    # 4. Idempotency with exist_ok=True
+    idempotent_path = store.save(resp, exist_ok=True)
+    assert idempotent_path == saved_path
+
+    # 5. Overwrite=True succeeds
+    overwritten_path = store.save(resp, overwrite=True)
+    assert overwritten_path == saved_path
+    assert overwritten_path.read_bytes() == content
+
+    # 6. Different content produces different target path
+    content2 = b"<PubmedArticleSet><PMID>67890</PMID></PubmedArticleSet>"
+    resp2 = RawPubMedResponse(
+        raw_content=content2,
+        content_type="application/xml",
+        status_code=200,
+        requested_pmids=("67890",),
+        response_size_bytes=len(content2),
+    )
+    saved_path2 = store.save(resp2)
+    assert saved_path2 != saved_path
+    assert saved_path2.read_bytes() == content2
+
+
+# ---------------------------------------------------------------------------
+# 18. M1.3: EFetch Security & Secret Scrubbing
+# ---------------------------------------------------------------------------
+
+
+def test_efetch_secret_scrubbing_in_exception(fake_clock: FakeClock) -> None:
+    cfg = PubMedConfig(
+        email="dev@example.org",
+        api_key="SECRET_TOKEN_EFETCH_777",  # type: ignore[arg-type]
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            403, text="Forbidden: api_key=SECRET_TOKEN_EFETCH_777 is not authorized"
+        )
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(cfg, transport=transport, time_fn=fake_clock.now)
+
+    with pytest.raises(PubMedHTTPError) as exc_info:
+        client.fetch_batch(["12345"])
+
+    exc_str = str(exc_info.value)
+    assert "SECRET_TOKEN_EFETCH_777" not in exc_str
+    assert "api_key=***" in exc_str
+
+
+# ---------------------------------------------------------------------------
+# 19. M1.3: EFetch Retries, Edge Cases & Storage Cleanup
+# ---------------------------------------------------------------------------
+
+
+def test_efetch_with_api_key_and_history_api_key(
+    fake_clock: FakeClock,
+) -> None:
+    cfg = PubMedConfig(
+        email="dev@example.org",
+        api_key="MY_KEY_XYZ",  # type: ignore[arg-type]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["api_key"] == "MY_KEY_XYZ"
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML, headers={"Content-Type": "text/xml"})
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(cfg, transport=transport, time_fn=fake_clock.now)
+
+    resp1 = client.fetch_batch(["12345"])
+    assert resp1.status_code == 200
+
+    resp2 = client.fetch_from_history("NCID_1", "1")
+    assert resp2.status_code == 200
+
+
+@pytest.mark.parametrize("invalid_batch_size", [0, -1, 501])
+def test_fetch_by_pmids_invalid_batch_size_rejected(
+    valid_config: PubMedConfig, invalid_batch_size: int
+) -> None:
+    client = PubMedClient(valid_config)
+    with pytest.raises(PubMedRequestError, match="must be between 1 and"):
+        client.fetch_by_pmids(["123"], batch_size=invalid_batch_size)
+
+
+def test_efetch_timeout_and_recovery(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            raise httpx.ReadTimeout("Timeout")
+        return httpx.Response(200, content=SAMPLE_PUBMED_XML)
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+        rng_fn=lambda: 0.0,
+    )
+
+    resp = client.fetch_batch(["123"])
+    assert call_count == 2
+    assert resp.status_code == 200
+    assert len(fake_clock.sleep_calls) == 1
+
+
+def test_efetch_timeout_exhaustion(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        raise httpx.ReadTimeout("Timeout")
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+        rng_fn=lambda: 0.0,
+    )
+
+    with pytest.raises(PubMedTimeoutError, match="EFetch request timed out"):
+        client.fetch_batch(["123"])
+    assert call_count == 4
+
+
+def test_efetch_network_error_exhaustion(fake_clock: FakeClock, valid_config: PubMedConfig) -> None:
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        raise httpx.ConnectError("Connection refused")
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+        rng_fn=lambda: 0.0,
+    )
+
+    with pytest.raises(PubMedRequestError, match="EFetch network request failed"):
+        client.fetch_batch(["123"])
+    assert call_count == 4
+
+
+def test_efetch_rate_limit_429_exhaustion(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        return httpx.Response(429, headers={"Retry-After": "2.0"}, text="Rate limit")
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+    )
+
+    with pytest.raises(PubMedRateLimitError, match="Rate limit exceeded"):
+        client.fetch_batch(["123"])
+    assert call_count == 4
+
+
+def test_efetch_server_error_503_exhaustion(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    call_count = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        return httpx.Response(503, text="Service Unavailable")
+
+    transport = httpx.MockTransport(handler)
+    client = PubMedClient(
+        valid_config,
+        transport=transport,
+        time_fn=fake_clock.now,
+        sleep_fn=fake_clock.sleep,
+        rng_fn=lambda: 0.0,
+    )
+
+    with pytest.raises(PubMedServerError, match="NCBI server error"):
+        client.fetch_batch(["123"])
+    assert call_count == 4
+
+
+def test_efetch_malformed_xml_not_html_raises_response_error(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    bad_xml = b"<PubmedArticleSet><MedlineCitation>unclosed"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=bad_xml))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+
+    with pytest.raises(PubMedResponseError, match="Failed to parse NCBI EFetch response as XML"):
+        client.fetch_batch(["123"])
+
+
+def test_efetch_efetchresult_with_lowercase_error_tag(
+    fake_clock: FakeClock, valid_config: PubMedConfig
+) -> None:
+    err_xml = b"<eFetchResult><error>ID not found in database</error></eFetchResult>"
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=err_xml))
+    client = PubMedClient(valid_config, transport=transport, time_fn=fake_clock.now)
+
+    with pytest.raises(PubMedAPIError, match="ID not found in database"):
+        client.fetch_batch(["123"])
+
+
+def test_raw_pubmed_response_coercions() -> None:
+    content = b"<xml/>"
+    resp_none = RawPubMedResponse(
+        raw_content=content,
+        content_type="text/xml",
+        response_size_bytes=len(content),
+        requested_pmids=None,  # type: ignore[arg-type]
+    )
+    assert resp_none.requested_pmids == ()
+
+    resp_scalar = RawPubMedResponse(
+        raw_content=content,
+        content_type="text/xml",
+        response_size_bytes=len(content),
+        requested_pmids="999",  # type: ignore[arg-type]
+    )
+    assert resp_scalar.requested_pmids == ("999",)
+
+
+def test_raw_pubmed_store_temp_file_cleanup_on_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = RawPubMedStore(tmp_path / "cleanup_test")
+    resp = RawPubMedResponse(
+        raw_content=b"<data/>",
+        content_type="text/xml",
+        response_size_bytes=7,
+    )
+
+    # Force an error during Path.replace to verify cleanup
+    def mock_replace(_self: Path, _target: Path) -> Path:
+        raise OSError("Disk write simulation failure")
+
+    monkeypatch.setattr(Path, "replace", mock_replace)
+
+    with pytest.raises(OSError, match="Disk write simulation failure"):
+        store.save(resp)
+
+    # Ensure no lingering temporary files remained in the directory
+    temp_files = list(store.base_dir.glob("tmp_raw_pubmed_*"))
+    assert len(temp_files) == 0
