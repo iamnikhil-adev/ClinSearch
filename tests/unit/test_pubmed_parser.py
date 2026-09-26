@@ -1442,3 +1442,57 @@ def test_real_m1_3_fixture_serialization_round_trip(parser: PubMedArticleParser)
         parsed_dict = json.loads(dumped_json)
         assert parsed_dict["document_id"] == doc.document_id
         assert parsed_dict["title"] == doc.title
+
+
+def test_parse_batch_partial_failures(parser: PubMedArticleParser) -> None:
+    xml = b"""<PubmedArticleSet>
+        <PubmedArticle>
+            <MedlineCitation>
+                <PMID>8801</PMID>
+                <Article>
+                    <ArticleTitle>Valid Title</ArticleTitle>
+                    <Journal><Title>J</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal>
+                </Article>
+            </MedlineCitation>
+        </PubmedArticle>
+        <PubmedArticle>
+            <MedlineCitation>
+                <PMID>8802</PMID>
+                <Article>
+                    <Journal><Title>J</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal>
+                </Article>
+            </MedlineCitation>
+        </PubmedArticle>
+    </PubmedArticleSet>"""
+    batch = parser.parse_batch(xml)
+    assert len(batch.documents) == 1
+    assert batch.documents[0].identifiers.pmid == "8801"
+    assert len(batch.failures) == 1
+    assert batch.failures[0].pmid == "8802"
+    assert "Record lacks required title" in batch.failures[0].reason
+
+
+def test_parse_backward_compatibility_raises_on_failure(
+    parser: PubMedArticleParser,
+) -> None:
+    xml = b"""<PubmedArticleSet>
+        <PubmedArticle>
+            <MedlineCitation>
+                <PMID>8801</PMID>
+                <Article>
+                    <ArticleTitle>Valid Title</ArticleTitle>
+                    <Journal><Title>J</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal>
+                </Article>
+            </MedlineCitation>
+        </PubmedArticle>
+        <PubmedArticle>
+            <MedlineCitation>
+                <PMID>8802</PMID>
+                <Article>
+                    <Journal><Title>J</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal>
+                </Article>
+            </MedlineCitation>
+        </PubmedArticle>
+    </PubmedArticleSet>"""
+    with pytest.raises(PubMedRecordParseError, match="Record lacks required title"):
+        parser.parse(xml)

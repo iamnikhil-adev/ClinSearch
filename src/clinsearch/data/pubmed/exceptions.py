@@ -122,3 +122,7 @@ class PubMedRecordParseError(PubMedParseError):
         self.pmid = pmid
         prefix = f"Record PMID {pmid}: " if pmid else "Record: "
         super().__init__(f"{prefix}{reason}")
+
+
+class PubMedPipelineError(PubMedError):
+    """Raised when an unrecoverable failure occurs during pipeline ingestion."""

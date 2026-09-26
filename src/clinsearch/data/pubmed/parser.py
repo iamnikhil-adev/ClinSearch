@@ -10,7 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from clinsearch.data.models import (
     AbstractSection,
@@ -71,8 +71,76 @@ def _extract_text(node: ET.Element | None) -> str:
     return " ".join(text.split())
 
 
+class ParsedRecordFailure(BaseModel):
+    """Failure details for an individual unparseable PubMed record."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    pmid: str | None = Field(default=None, description="PMID of the failed record if available.")
+    reason: str = Field(description="Safe, concise description of failure reason.")
+
+
+class ParsedBatch(BaseModel):
+    """Result of parsing an XML batch with record-level fault tolerance."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    documents: tuple[BiomedicalDocument, ...] = Field(
+        default=(), description="Successfully parsed canonical documents."
+    )
+    failures: tuple[ParsedRecordFailure, ...] = Field(
+        default=(), description="Records within this batch that failed parsing."
+    )
+
+
 class PubMedArticleParser:
     """Offline XML parser converting PubMed EFetch responses to BiomedicalDocuments."""
+
+    def parse_batch(self, xml_source: bytes | str | RawPubMedResponse) -> ParsedBatch:
+        """Parse raw PubMed XML into a ParsedBatch containing documents and failures.
+
+        Parameters
+        ----------
+        xml_source : bytes | str | RawPubMedResponse
+            Raw XML content as bytes, UTF-8 string, or a RawPubMedResponse value object.
+
+        Returns
+        -------
+        ParsedBatch
+            Validated documents and any record-level parse failures.
+
+        Raises
+        ------
+        PubMedParseError
+            If XML is malformed, root element is unsupported, or type is invalid.
+        """
+        xml_bytes = self._coerce_to_bytes(xml_source)
+        root = self._parse_xml_root(xml_bytes)
+
+        if root.tag == "PubmedArticleSet":
+            article_elements = root.findall("PubmedArticle")
+        elif root.tag == "PubmedArticle":
+            article_elements = [root]
+        else:
+            raise PubMedParseError(
+                f"Unsupported XML root element '<{root.tag}>'. "
+                "Expected '<PubmedArticleSet>' or '<PubmedArticle>'."
+            )
+
+        documents: list[BiomedicalDocument] = []
+        failures: list[ParsedRecordFailure] = []
+
+        for elem in article_elements:
+            try:
+                doc = self.parse_article_element(elem)
+                documents.append(doc)
+            except PubMedRecordParseError as exc:
+                failures.append(ParsedRecordFailure(pmid=exc.pmid, reason=exc.reason))
+
+        return ParsedBatch(
+            documents=tuple(documents),
+            failures=tuple(failures),
+        )
 
     def parse(self, xml_source: bytes | str | RawPubMedResponse) -> list[BiomedicalDocument]:
         """Parse raw PubMed XML into a list of canonical BiomedicalDocument models.
@@ -94,22 +162,14 @@ class PubMedArticleParser:
         PubMedRecordParseError
             If an individual article violates required schemas or cannot be parsed.
         """
-        xml_bytes = self._coerce_to_bytes(xml_source)
-        root = self._parse_xml_root(xml_bytes)
-
-        if root.tag == "PubmedArticleSet":
-            article_elements = root.findall("PubmedArticle")
-            if not article_elements:
-                return []
-            return [self.parse_article_element(elem) for elem in article_elements]
-
-        if root.tag == "PubmedArticle":
-            return [self.parse_article_element(root)]
-
-        raise PubMedParseError(
-            f"Unsupported XML root element '<{root.tag}>'. "
-            "Expected '<PubmedArticleSet>' or '<PubmedArticle>'."
-        )
+        batch = self.parse_batch(xml_source)
+        if batch.failures:
+            first_failure = batch.failures[0]
+            raise PubMedRecordParseError(
+                reason=first_failure.reason,
+                pmid=first_failure.pmid,
+            )
+        return list(batch.documents)
 
     def parse_article_element(self, article: ET.Element) -> BiomedicalDocument:
         """Parse a single <PubmedArticle> XML element into a BiomedicalDocument.
