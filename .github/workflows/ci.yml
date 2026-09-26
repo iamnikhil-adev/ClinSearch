@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Lint, Type Check, and Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        # Pinned to astral-sh/setup-uv commit SHA (v5 release line)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.14
+        run: uv python install 3.14
+
+      - name: Install dependencies with uv
+        run: uv sync --locked --extra dev
+
+      - name: Check code formatting with Ruff
+        run: uv run ruff format --check .
+
+      - name: Lint codebase with Ruff
+        run: uv run ruff check .
+
+      - name: Static type checking with Mypy
+        run: uv run mypy src tests
+
+      - name: Run test suite with Pytest & Coverage
+        run: uv run pytest --cov=clinsearch --cov-report=xml --cov-fail-under=90
