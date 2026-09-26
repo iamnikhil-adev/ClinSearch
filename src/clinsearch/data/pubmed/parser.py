@@ -509,7 +509,7 @@ class PubMedArticleParser:
                 if raw_d and raw_d.isdigit():
                     day = int(raw_d)
 
-        # Fallback 1: ArticleDate (Electronic)
+        # Fallback: ArticleDate (Electronic)
         if year is None:
             art_date = article.find(".//MedlineCitation/Article/ArticleDate")
             if art_date is not None:
@@ -519,21 +519,6 @@ class PubMedArticleParser:
                     month = self._parse_month_str(_extract_text(art_date.find("Month")))
                     raw_d = _extract_text(art_date.find("Day"))
                     day = int(raw_d) if (raw_d and raw_d.isdigit()) else None
-
-        # Fallback 2: History/PubMedPubDate
-        if year is None:
-            for pref_status in ("pubmed", "entrez", "accepted"):
-                for h_elem in article.findall(".//PubmedData/History/PubMedPubDate"):
-                    if (h_elem.get("PubStatus") or "").strip().lower() == pref_status:
-                        raw_y = _extract_text(h_elem.find("Year"))
-                        if raw_y and raw_y.isdigit():
-                            year = int(raw_y)
-                            month = self._parse_month_str(_extract_text(h_elem.find("Month")))
-                            raw_d = _extract_text(h_elem.find("Day"))
-                            day = int(raw_d) if (raw_d and raw_d.isdigit()) else None
-                            break
-                if year is not None:
-                    break
 
         if year is None:
             raise PubMedRecordParseError(

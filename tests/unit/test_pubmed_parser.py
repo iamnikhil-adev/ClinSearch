@@ -928,12 +928,13 @@ def test_pubdate_fallback_to_article_date(parser: PubMedArticleParser) -> None:
     assert pub_date.day == 28
 
 
-def test_pubdate_fallback_to_history_pubmed(parser: PubMedArticleParser) -> None:
+def test_history_dates_never_populate_publication_date(parser: PubMedArticleParser) -> None:
+    """PubmedData/History/PubMedPubDate must never populate canonical publication_date."""
     xml = b"""<PubmedArticle>
         <MedlineCitation>
             <PMID>506</PMID>
             <Article>
-                <ArticleTitle>History PubDate Fallback Article</ArticleTitle>
+                <ArticleTitle>History Only Date Article</ArticleTitle>
             </Article>
         </MedlineCitation>
         <PubmedData>
@@ -946,10 +947,93 @@ def test_pubdate_fallback_to_history_pubmed(parser: PubMedArticleParser) -> None
             </History>
         </PubmedData>
     </PubmedArticle>"""
+    with pytest.raises(PubMedRecordParseError, match="Unable to extract valid publication year"):
+        parser.parse(xml)
+
+
+def test_pubdate_preferred_over_history_and_history_preserved_in_metadata(
+    parser: PubMedArticleParser,
+) -> None:
+    xml = b"""<PubmedArticle>
+        <MedlineCitation>
+            <PMID>5061</PMID>
+            <Article>
+                <ArticleTitle>PubDate vs History Article</ArticleTitle>
+                <Journal>
+                    <Title>Journal</Title>
+                    <JournalIssue>
+                        <PubDate>
+                            <Year>2024</Year>
+                            <Month>05</Month>
+                            <Day>10</Day>
+                        </PubDate>
+                    </JournalIssue>
+                </Journal>
+            </Article>
+        </MedlineCitation>
+        <PubmedData>
+            <History>
+                <PubMedPubDate PubStatus="received">
+                    <Year>2023</Year><Month>12</Month><Day>01</Day>
+                </PubMedPubDate>
+                <PubMedPubDate PubStatus="accepted">
+                    <Year>2024</Year><Month>04</Month><Day>01</Day>
+                </PubMedPubDate>
+                <PubMedPubDate PubStatus="pubmed">
+                    <Year>2024</Year><Month>06</Month><Day>15</Day>
+                </PubMedPubDate>
+            </History>
+        </PubmedData>
+    </PubmedArticle>"""
     docs = parser.parse(xml)
-    assert docs[0].publication_date.year == 2023
-    assert docs[0].publication_date.month == 11
-    assert docs[0].publication_date.day == 1
+    doc = docs[0]
+    # Primary publication_date must come from JournalIssue/PubDate
+    assert doc.publication_date.year == 2024
+    assert doc.publication_date.month == 5
+    assert doc.publication_date.day == 10
+    # History dates must be independently preserved in provenance metadata
+    history = doc.provenance.metadata["history_dates"]
+    assert history["received"] == "2023-12-01"
+    assert history["accepted"] == "2024-04-01"
+    assert history["pubmed"] == "2024-06-15"
+
+
+def test_articledate_used_when_pubdate_absent_and_history_preserved_independently(
+    parser: PubMedArticleParser,
+) -> None:
+    xml = b"""<PubmedArticle>
+        <MedlineCitation>
+            <PMID>5062</PMID>
+            <Article>
+                <ArticleTitle>ArticleDate vs History Article</ArticleTitle>
+                <ArticleDate DateType="Electronic">
+                    <Year>2025</Year>
+                    <Month>02</Month>
+                    <Day>28</Day>
+                </ArticleDate>
+            </Article>
+        </MedlineCitation>
+        <PubmedData>
+            <History>
+                <PubMedPubDate PubStatus="received">
+                    <Year>2024</Year><Month>10</Month><Day>15</Day>
+                </PubMedPubDate>
+                <PubMedPubDate PubStatus="accepted">
+                    <Year>2025</Year><Month>01</Month><Day>20</Day>
+                </PubMedPubDate>
+            </History>
+        </PubmedData>
+    </PubmedArticle>"""
+    docs = parser.parse(xml)
+    doc = docs[0]
+    # Publication date comes from ArticleDate fallback
+    assert doc.publication_date.year == 2025
+    assert doc.publication_date.month == 2
+    assert doc.publication_date.day == 28
+    # History dates preserved in metadata
+    history = doc.provenance.metadata["history_dates"]
+    assert history["received"] == "2024-10-15"
+    assert history["accepted"] == "2025-01-20"
 
 
 def test_pubdate_missing_year_raises_error(parser: PubMedArticleParser) -> None:
