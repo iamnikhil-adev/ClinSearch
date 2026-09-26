@@ -9,6 +9,7 @@ description = "A biomedical information retrieval and Generative AI research-sup
 readme = "README.md"
 requires-python = ">=3.13,<3.15"
 dependencies = [
+    "httpx>=0.28.1",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
 ]

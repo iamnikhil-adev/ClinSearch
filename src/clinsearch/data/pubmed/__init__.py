@@ -1,0 +1,45 @@
+"""NCBI / PubMed API client package for ClinSearch."""
+
+from clinsearch.data.pubmed.client import PubMedClient
+from clinsearch.data.pubmed.config import (
+    NCBI_AUTHENTICATED_RPS_CEILING,
+    NCBI_UNAUTHENTICATED_RPS_CEILING,
+    PUBMED_DATABASE,
+    PubMedConfig,
+)
+from clinsearch.data.pubmed.exceptions import (
+    PubMedAPIError,
+    PubMedConfigurationError,
+    PubMedError,
+    PubMedHTTPError,
+    PubMedRateLimitError,
+    PubMedRequestError,
+    PubMedResponseError,
+    PubMedServerError,
+    PubMedTimeoutError,
+)
+from clinsearch.data.pubmed.models import (
+    ESearchErrorList,
+    ESearchWarningList,
+    PubMedSearchResult,
+)
+
+__all__ = [
+    "NCBI_AUTHENTICATED_RPS_CEILING",
+    "NCBI_UNAUTHENTICATED_RPS_CEILING",
+    "PUBMED_DATABASE",
+    "ESearchErrorList",
+    "ESearchWarningList",
+    "PubMedAPIError",
+    "PubMedClient",
+    "PubMedConfig",
+    "PubMedConfigurationError",
+    "PubMedError",
+    "PubMedHTTPError",
+    "PubMedRateLimitError",
+    "PubMedRequestError",
+    "PubMedResponseError",
+    "PubMedSearchResult",
+    "PubMedServerError",
+    "PubMedTimeoutError",
+]
