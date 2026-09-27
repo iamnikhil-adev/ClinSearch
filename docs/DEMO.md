@@ -218,7 +218,10 @@ When presenting this project to technical interviewers, highlight:
 ## 13. Known Caveats & System Boundaries
 
 - **Demo Corpus Scope**: The bundled demo corpus contains 25 clinical trials (114 chunks) focused on COVID-19 therapeutics. Queries outside this domain will naturally produce low retrieval scores and trigger abstention.
-- **Hardware Profile for Real Generation**: In `real` mode, `Qwen2.5-1.5B-Instruct` runs on CPU if no CUDA device is present. On CPU, generation latency may take several seconds. `mock` mode is available for fast interactive testing.
+- **Hardware Profile & Measured Latencies**:
+  - **Retrieval & Reranking**: Cold query embedding and cross-encoder inference take ~11–25s on first load and ~8–11s warm on CPU.
+  - **Real Generation on CPU**: Empirically measured on CPU without CUDA acceleration, cold loading and autoregressive greedy decoding for `Qwen2.5-1.5B-Instruct` took ~579s (~9.6 minutes).
+  - **Mock Generation**: Runs in ~8–11s total (including full MedCPT retrieval and cross-encoder reranking) with deterministic instant answer rendering. For live interactive demonstrations on non-GPU workstations, `--mode mock` is strongly recommended.
 - **Non-Diagnostic Constraint**: ClinSearch is strictly a research-support tool. It must never be presented as an autonomous clinician replacement.
 
 ---
