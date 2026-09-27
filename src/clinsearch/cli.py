@@ -308,6 +308,34 @@ def create_parser() -> argparse.ArgumentParser:
         help=f"Indexes base directory (default: {settings.index_dir}).",
     )
 
+    # Command: demo-seed
+    demo_parser = subparsers.add_parser(
+        "demo-seed", help="Bootstrap local demo corpus and precomputed index offline."
+    )
+    demo_parser.add_argument(
+        "--corpus-dir",
+        type=str,
+        default=str(settings.corpus_dir),
+        help=f"Target corpus directory (default: {settings.corpus_dir}).",
+    )
+    demo_parser.add_argument(
+        "--index-dir",
+        type=str,
+        default=str(settings.index_dir),
+        help=f"Target indexes directory (default: {settings.index_dir}).",
+    )
+    demo_parser.add_argument(
+        "--index-id",
+        type=str,
+        default=settings.default_index_id,
+        help=f"Target search index identifier (default: {settings.default_index_id}).",
+    )
+    demo_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Force overwrite/recovery of existing demo artifacts.",
+    )
+
     return parser
 
 
@@ -705,6 +733,32 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo_seed(args: argparse.Namespace) -> int:
+    """Bootstrap demo corpus and precomputed hybrid index with zero network requests."""
+    from clinsearch.demo.seed import run_demo_seed
+
+    res = run_demo_seed(
+        corpus_dir=Path(args.corpus_dir),
+        index_dir=Path(args.index_dir),
+        index_id=args.index_id,
+        force=args.force,
+    )
+
+    print("=================================================================")
+    print("  ClinSearch — Demo Seed Bootstrap Summary")
+    print(f"  Status:            {res.status.upper()}")
+    print(f"  Message:           {res.message}")
+    print(f"  Documents Seeded:  {res.documents_seeded}")
+    print(f"  Chunks Indexed:    {res.chunks_indexed}")
+    print(f"  Snapshot ID:       {res.snapshot_id}")
+    print(f"  Snapshot Digest:   {res.snapshot_digest}")
+    print(f"  Index ID:          {res.index_id}")
+    print(f"  Corpus Directory:  {res.corpus_dir}")
+    print(f"  Index Directory:   {res.index_dir}")
+    print("=================================================================")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Main CLI entry point."""
     parser = create_parser()
@@ -737,6 +791,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_eval(args)
         if args.command == "serve":
             return cmd_serve(args)
+        if args.command == "demo-seed":
+            return cmd_demo_seed(args)
     except Exception as exc:
         return handle_cli_error(exc)
 

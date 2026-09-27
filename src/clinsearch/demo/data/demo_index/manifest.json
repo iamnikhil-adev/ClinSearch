@@ -1,0 +1,24 @@
+{
+  "index_id": "demo_v1",
+  "index_schema_version": "1.0.0",
+  "algorithm_version": "1.0.0",
+  "corpus_snapshot_id": "demo_snap_v1",
+  "corpus_snapshot_digest": "bc983c08ae3cb93b820d437a23e17edfe34f3e7a43ca78c26240a9ab4713031f",
+  "chunking_fingerprint": "e9f8852a04f95bae",
+  "embedding_fingerprint": "c4491c53f2704c95",
+  "embedding_dimension": 768,
+  "total_indexed_chunks": 114,
+  "dense_index_type": "IndexFlatIP",
+  "similarity_metric": "inner_product",
+  "lexical_tokenizer_version": "1.0.0",
+  "bm25_k1": 1.5,
+  "bm25_b": 0.75,
+  "index_config_fingerprint": "83910c1fb53a8813",
+  "created_at": "2026-09-27T20:34:46.252498Z",
+  "artifact_checksums": {
+    "dense.faiss": "bb2c66ce7f748bfce4ba11de38c23285cf7b8a4ea2a64e70221ac682c4ac86f3",
+    "chunk_ids.json": "974fce854291b5bdc086c8411334dc3c9e95b0b3ca6a98a5117f57c35d9b7137",
+    "lexical.json": "d4fb5d2a2448e7393afb62f50bebb42f7176ec4725aa2862a655635810323e16",
+    "chunks.jsonl": "8974844e94afc9bb8f89333deaf9fde1911c0bba74c757efc73aa8e0cb4d84b1"
+  }
+}
