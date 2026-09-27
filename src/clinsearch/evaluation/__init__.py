@@ -1,4 +1,4 @@
-"""Retrieval evaluation metrics, benchmarks, and report generators."""
+"""Retrieval and generation evaluation metrics, benchmarks, and report generators."""
 
 from clinsearch.evaluation.datasets import (
     dump_qrels_to_json,
@@ -23,20 +23,48 @@ from clinsearch.evaluation.models import (
     QrelsDataset,
     RetrievalRun,
 )
+from clinsearch.evaluation.rag_evaluator import RagEvaluator
+from clinsearch.evaluation.rag_metrics import (
+    compute_abstention_accuracy,
+    compute_citation_coverage,
+    compute_citation_relevance,
+    compute_citation_validity,
+    compute_claim_support_precision,
+    compute_lexical_overlap_heuristic,
+)
+from clinsearch.evaluation.rag_models import (
+    ClaimGroundingJudgment,
+    RagEvalDataset,
+    RagEvalItem,
+    RagEvaluationReport,
+    RagRun,
+)
 from clinsearch.evaluation.reports import (
     format_evaluation_report,
     save_evaluation_report,
 )
 
 __all__ = [
+    "ClaimGroundingJudgment",
     "EvaluationError",
     "EvaluationReport",
     "InvalidQrelsError",
     "MetricComputationError",
     "QrelItem",
     "QrelsDataset",
+    "RagEvalDataset",
+    "RagEvalItem",
+    "RagEvaluationReport",
+    "RagEvaluator",
+    "RagRun",
     "RetrievalEvaluator",
     "RetrievalRun",
+    "compute_abstention_accuracy",
+    "compute_citation_coverage",
+    "compute_citation_relevance",
+    "compute_citation_validity",
+    "compute_claim_support_precision",
+    "compute_lexical_overlap_heuristic",
     "compute_map_at_k",
     "compute_mrr_at_k",
     "compute_ndcg_at_k",

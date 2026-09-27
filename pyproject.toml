@@ -85,9 +85,7 @@ pythonpath = ["src"]
 [tool.coverage.run]
 source = ["src/clinsearch"]
 branch = true
-omit = [
-    "src/clinsearch/generation/*",
-]
+omit = []
 
 [tool.coverage.report]
 show_missing = true

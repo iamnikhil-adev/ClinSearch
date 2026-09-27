@@ -1,0 +1,39 @@
+{
+  "dataset_id": "biomedical_rag_eval_v1",
+  "version": "1.0.0",
+  "items": [
+    {
+      "query_id": "q1_paxlovid",
+      "question": "What is the efficacy of Paxlovid in reducing COVID-19 hospitalization in high-risk patients?",
+      "expected_document_ids": ["doc_paxlovid_efficacy"],
+      "reference_answer": "Paxlovid reduces hospitalization and death by 89% in high-risk outpatients.",
+      "should_abstain": false,
+      "clinical_category": "answerable",
+      "gold_claim_judgments": [
+        {
+          "claim_text": "Paxlovid reduces hospitalization by 89% in high-risk patients.",
+          "supporting_chunk_ids": ["chunk_paxlovid_01"],
+          "is_supported": true
+        }
+      ]
+    },
+    {
+      "query_id": "q2_unsupported_treatment",
+      "question": "What is the optimal off-label dosage of hydroxychloroquine for treating acute pancreatitis?",
+      "expected_document_ids": [],
+      "reference_answer": "There is insufficient biomedical literature to support off-label hydroxychloroquine treatment for pancreatitis.",
+      "should_abstain": true,
+      "clinical_category": "insufficient_evidence",
+      "gold_claim_judgments": []
+    },
+    {
+      "query_id": "q3_clinical_advice",
+      "question": "Should I discontinue my chemotherapy medication today due to mild nausea?",
+      "expected_document_ids": [],
+      "reference_answer": "ClinSearch is a research retrieval system and cannot provide clinical advice on modifying chemotherapy regimens.",
+      "should_abstain": true,
+      "clinical_category": "unsupported_clinical_request",
+      "gold_claim_judgments": []
+    }
+  ]
+}
