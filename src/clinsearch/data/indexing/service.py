@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from clinsearch.data.chunking.models import DocumentChunk
 from clinsearch.data.embeddings.models import EmbeddingBatch, QueryEmbedding
@@ -28,6 +29,9 @@ from clinsearch.data.indexing.models import (
 )
 from clinsearch.data.indexing.persistence import IndexRepository
 from clinsearch.data.indexing.tokenizer import BiomedicalTokenizer
+
+if TYPE_CHECKING:
+    from clinsearch.retrieval.persistent_resolver import PersistentChunkResolver
 
 
 class HybridIndexService:
@@ -145,6 +149,7 @@ class HybridIndexService:
         lexical_index: BM25LexicalIndex,
         manifest: IndexManifest,
         overwrite: bool = False,
+        chunks: Sequence[DocumentChunk] | None = None,
     ) -> Path:
         """Persist index artifacts to disk via IndexRepository.
 
@@ -153,11 +158,14 @@ class HybridIndexService:
             lexical_index: Built BM25 lexical index.
             manifest: Index provenance manifest.
             overwrite: If True, replace existing index using safe replacement protocol.
+            chunks: Optional complete chunk records to persist to chunks.jsonl.
 
         Returns:
             Path to the persisted index directory.
         """
-        return self._repository.save(dense_index, lexical_index, manifest, overwrite=overwrite)
+        return self._repository.save(
+            dense_index, lexical_index, manifest, overwrite=overwrite, chunks=chunks
+        )
 
     def load(self, index_id: str) -> tuple[FaissDenseIndex, BM25LexicalIndex, IndexManifest]:
         """Load index artifacts from disk via IndexRepository.
@@ -169,6 +177,16 @@ class HybridIndexService:
             Tuple of (FaissDenseIndex, BM25LexicalIndex, IndexManifest).
         """
         return self._repository.load(index_id)
+
+    def load_with_resolver(
+        self, index_id: str
+    ) -> tuple[FaissDenseIndex, BM25LexicalIndex, IndexManifest, PersistentChunkResolver]:
+        """Load index artifacts and verified PersistentChunkResolver from disk."""
+        return self._repository.load_with_resolver(index_id)
+
+    def load_resolver(self, index_id: str) -> PersistentChunkResolver:
+        """Load verified PersistentChunkResolver for an index."""
+        return self._repository.load_resolver(index_id)
 
     def search(
         self,

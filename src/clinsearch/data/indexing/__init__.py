@@ -4,6 +4,7 @@ Provides FAISS IndexFlatIP dense search and Okapi BM25 lexical search
 with deterministic, reproducible results.
 """
 
+from clinsearch.data.indexing.builder import build_persistent_index
 from clinsearch.data.indexing.dense import FaissDenseIndex
 from clinsearch.data.indexing.exceptions import (
     IncompatibleIndexError,
@@ -42,4 +43,5 @@ __all__ = [
     "IndexIntegrityError",
     "IndexRepository",
     "LexicalCandidate",
+    "build_persistent_index",
 ]

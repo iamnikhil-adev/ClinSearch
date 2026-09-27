@@ -16,11 +16,13 @@ import hashlib
 import json
 import shutil
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import faiss
 
+from clinsearch.data.chunking.models import DocumentChunk
 from clinsearch.data.indexing.dense import FaissDenseIndex
 from clinsearch.data.indexing.exceptions import (
     IndexAlreadyExistsError,
@@ -30,6 +32,9 @@ from clinsearch.data.indexing.exceptions import (
 from clinsearch.data.indexing.lexical import BM25LexicalIndex
 from clinsearch.data.indexing.models import IndexManifest
 from clinsearch.data.indexing.tokenizer import BiomedicalTokenizer
+
+if TYPE_CHECKING:
+    from clinsearch.retrieval.persistent_resolver import PersistentChunkResolver
 
 
 def _sha256_file(path: Path) -> str:
@@ -52,6 +57,7 @@ class IndexRepository:
                 dense.faiss
                 chunk_ids.json
                 lexical.json
+                chunks.jsonl
     """
 
     def __init__(self, base_path: Path) -> None:
@@ -68,6 +74,7 @@ class IndexRepository:
         lexical_index: BM25LexicalIndex,
         manifest: IndexManifest,
         overwrite: bool = False,
+        chunks: Sequence[DocumentChunk] | None = None,
     ) -> Path:
         """Atomically persist index artifacts to disk.
 
@@ -127,6 +134,26 @@ class IndexRepository:
                 "chunk_ids.json": _sha256_file(chunk_ids_path),
                 "lexical.json": _sha256_file(lexical_path),
             }
+
+            # Write chunks.jsonl if chunks provided
+            if chunks is not None:
+                if len(chunks) != len(dense_index.chunk_ids):
+                    raise ValueError(
+                        f"Chunk count ({len(chunks)}) does not match "
+                        f"dense_index chunk_ids count ({len(dense_index.chunk_ids)})."
+                    )
+                chunk_id_tuple = tuple(c.chunk_id for c in chunks)
+                if chunk_id_tuple != dense_index.chunk_ids:
+                    raise ValueError(
+                        "Chunks sequence chunk_ids do not match dense_index.chunk_ids order."
+                    )
+                chunks_path = staging_dir / "chunks.jsonl"
+                lines = [c.model_dump_json() for c in chunks]
+                chunks_path.write_text(
+                    "\n".join(lines) + ("\n" if lines else ""),
+                    encoding="utf-8",
+                )
+                checksums["chunks.jsonl"] = _sha256_file(chunks_path)
 
             # Write manifest with computed checksums
             manifest_with_checksums = manifest.model_copy(update={"artifact_checksums": checksums})
@@ -253,12 +280,76 @@ class IndexRepository:
             dimension=manifest.embedding_dimension,
         )
 
+        # 5b. Validate chunks.jsonl alignment if present in manifest
+        if "chunks.jsonl" in manifest.artifact_checksums:
+            chunks_path = index_dir / "chunks.jsonl"
+            if not chunks_path.is_file():
+                raise IndexIntegrityError("Missing artifact file: chunks.jsonl")
+
+            loaded_chunk_ids: list[str] = []
+            seen_ids: set[str] = set()
+            with open(chunks_path, encoding="utf-8") as f:
+                for line_no, line in enumerate(f, 1):
+                    raw = line.strip()
+                    if not raw:
+                        continue
+                    try:
+                        chunk_obj = json.loads(raw)
+                        cid = str(chunk_obj["chunk_id"])
+                    except Exception as exc:
+                        raise IndexIntegrityError(
+                            f"Corrupt chunk record at line {line_no} in chunks.jsonl: {exc}"
+                        ) from exc
+                    if cid in seen_ids:
+                        raise IndexIntegrityError(
+                            f"Duplicate chunk_id '{cid}' detected in chunks.jsonl "
+                            f"at line {line_no}."
+                        )
+                    seen_ids.add(cid)
+                    loaded_chunk_ids.append(cid)
+
+            if len(loaded_chunk_ids) != len(chunk_ids):
+                raise IndexIntegrityError(
+                    f"Chunk ID count mismatch between chunks.jsonl ({len(loaded_chunk_ids)}) "
+                    f"and chunk_ids.json ({len(chunk_ids)})."
+                )
+            if tuple(loaded_chunk_ids) != chunk_ids:
+                raise IndexIntegrityError(
+                    "Chunk ID ordering mismatch between chunks.jsonl and chunk_ids.json."
+                )
+
         # 6. Load lexical index
         lexical_path = index_dir / "lexical.json"
         lexical_data = json.loads(lexical_path.read_text(encoding="utf-8"))
         lexical_index = self._deserialize_lexical(lexical_data, manifest)
 
         return dense_index, lexical_index, manifest
+
+    def load_with_resolver(
+        self, index_id: str
+    ) -> tuple[FaissDenseIndex, BM25LexicalIndex, IndexManifest, PersistentChunkResolver]:
+        """Load and validate index artifacts, returning dense, lexical, manifest, and resolver.
+
+        Enforces all IndexRepository integrity checks and verifies chunks.jsonl alignment
+        before constructing PersistentChunkResolver.
+        """
+        dense_index, lexical_index, manifest = self.load(index_id)
+        index_dir = self._base_path / index_id
+        chunks_path = index_dir / "chunks.jsonl"
+        if "chunks.jsonl" not in manifest.artifact_checksums or not chunks_path.is_file():
+            raise IndexIntegrityError(
+                f"Index '{index_id}' is missing required 'chunks.jsonl' artifact."
+            )
+
+        from clinsearch.retrieval.persistent_resolver import PersistentChunkResolver
+
+        resolver = PersistentChunkResolver.from_chunks_file(chunks_path)
+        return dense_index, lexical_index, manifest, resolver
+
+    def load_resolver(self, index_id: str) -> PersistentChunkResolver:
+        """Load and return only the verified PersistentChunkResolver for an index."""
+        _, _, _, resolver = self.load_with_resolver(index_id)
+        return resolver
 
     def exists(self, index_id: str) -> bool:
         """Check whether an index directory exists."""

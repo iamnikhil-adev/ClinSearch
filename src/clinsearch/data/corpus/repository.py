@@ -628,18 +628,23 @@ class DocumentCorpus:
         ]
         return [self.get(doc_id) for doc_id in sorted(matching_ids)]
 
-    def create_snapshot(self) -> CorpusManifest:
+    def create_snapshot(self, snapshot_id: str | None = None) -> CorpusManifest:
         """Generate a reproducible snapshot manifest verifying active corpus state.
 
         The manifest distinguishes execution identity (snapshot_id, created_at) from
         corpus state (snapshot_digest). Uses strictly relative paths.
+
+        Parameters
+        ----------
+        snapshot_id : str | None, default=None
+            Optional explicit snapshot identifier. If None, a new random UUID is generated.
 
         Returns
         -------
         CorpusManifest
             The generated and saved snapshot manifest.
         """
-        snapshot_id = str(uuid.uuid4())
+        sid = snapshot_id.strip() if snapshot_id and snapshot_id.strip() else str(uuid.uuid4())
         created_at = datetime.now(UTC)
 
         entries: list[ManifestDocumentEntry] = []
@@ -664,7 +669,7 @@ class DocumentCorpus:
         snapshot_digest = compute_snapshot_digest(entries)
 
         manifest = CorpusManifest(
-            snapshot_id=snapshot_id,
+            snapshot_id=sid,
             snapshot_digest=snapshot_digest,
             created_at=created_at,
             total_documents=len(entries),
@@ -672,10 +677,40 @@ class DocumentCorpus:
             documents=tuple(entries),
         )
 
-        manifest_file = self._manifests_dir / f"manifest_{snapshot_id}.json"
+        manifest_file = self._manifests_dir / f"manifest_{sid}.json"
         manifest_file.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
 
         return manifest
+
+    def get_snapshot(self, snapshot_id: str) -> CorpusManifest:
+        """Load and parse a saved snapshot manifest by identifier.
+
+        Parameters
+        ----------
+        snapshot_id : str
+            Identifier of the snapshot to load.
+
+        Returns
+        -------
+        CorpusManifest
+            Parsed snapshot manifest.
+
+        Raises
+        ------
+        DocumentNotFoundError
+            If manifest file for snapshot_id does not exist.
+        CorpusIntegrityError
+            If manifest file is corrupt or unparseable.
+        """
+        manifest_file = self._manifests_dir / f"manifest_{snapshot_id}.json"
+        if not manifest_file.is_file():
+            raise DocumentNotFoundError(f"Snapshot manifest '{snapshot_id}' not found.")
+
+        try:
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            return CorpusManifest.model_validate(data)
+        except Exception as exc:
+            raise CorpusIntegrityError(f"Corrupt snapshot manifest '{snapshot_id}': {exc}") from exc
 
     def verify_snapshot(self, manifest: CorpusManifest) -> CorpusVerificationResult:
         """Verify the active corpus state against a snapshot manifest.

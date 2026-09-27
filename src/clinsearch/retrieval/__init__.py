@@ -15,6 +15,7 @@ from clinsearch.retrieval.models import (
     RetrievalResult,
     UnifiedCandidate,
 )
+from clinsearch.retrieval.persistent_resolver import PersistentChunkResolver
 from clinsearch.retrieval.pipeline import RetrievalPipeline
 from clinsearch.retrieval.protocols import ChunkRecord, ChunkResolverProtocol
 from clinsearch.retrieval.resolver import InMemoryChunkResolver
@@ -28,6 +29,7 @@ __all__ = [
     "InMemoryChunkResolver",
     "IncompatibleQueryError",
     "InvalidRetrievalConfigurationError",
+    "PersistentChunkResolver",
     "RerankedCandidate",
     "RetrievalConfig",
     "RetrievalError",
