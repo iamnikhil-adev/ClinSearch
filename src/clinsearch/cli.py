@@ -267,6 +267,47 @@ def create_parser() -> argparse.ArgumentParser:
         help="Output evaluation report as raw JSON to stdout.",
     )
 
+    # Command: serve
+    serve_parser = subparsers.add_parser(
+        "serve", help="Launch FastAPI REST API server and interactive literature dashboard."
+    )
+    serve_parser.add_argument(
+        "--host",
+        type=str,
+        default=settings.server_host,
+        help=f"Bind host address (default: {settings.server_host}).",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=settings.server_port,
+        help=f"Bind port (default: {settings.server_port}).",
+    )
+    serve_parser.add_argument(
+        "--reload",
+        action="store_true",
+        help="Enable auto-reload on code change.",
+    )
+    serve_parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["real", "mock"],
+        default=None,
+        help=f"Default generation mode (default: {settings.generation_mode}).",
+    )
+    serve_parser.add_argument(
+        "--index-id",
+        type=str,
+        default=settings.default_index_id,
+        help=f"Search index identifier (default: {settings.default_index_id}).",
+    )
+    serve_parser.add_argument(
+        "--index-dir",
+        type=str,
+        default=str(settings.index_dir),
+        help=f"Indexes base directory (default: {settings.index_dir}).",
+    )
+
     return parser
 
 
@@ -617,6 +658,53 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Launch FastAPI application server and interactive literature dashboard."""
+    import os
+
+    import uvicorn
+
+    from clinsearch.api.app import create_app
+
+    host = args.host
+    port = args.port
+    reload = args.reload
+    index_id = args.index_id
+    index_dir = Path(args.index_dir) if args.index_dir else None
+    mode = args.mode
+
+    if not reload:
+        app = create_app(
+            index_id=index_id,
+            index_dir=index_dir,
+            generation_mode=mode,
+        )
+        uvicorn.run(app, host=host, port=port)
+    else:
+        # Propagate configuration to reload child process via environment variables
+        if index_id:
+            os.environ["CLINSEARCH_DEFAULT_INDEX_ID"] = index_id
+        if index_dir:
+            os.environ["CLINSEARCH_INDEX_DIR"] = str(index_dir)
+        if mode:
+            os.environ["CLINSEARCH_GENERATION_MODE"] = mode
+        if host:
+            os.environ["CLINSEARCH_SERVER_HOST"] = host
+        if port:
+            os.environ["CLINSEARCH_SERVER_PORT"] = str(port)
+
+        get_settings.cache_clear()
+
+        uvicorn.run(
+            "clinsearch.api.app:create_app",
+            host=host,
+            port=port,
+            reload=True,
+            factory=True,
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Main CLI entry point."""
     parser = create_parser()
@@ -647,6 +735,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_ask(args)
         if args.command == "eval":
             return cmd_eval(args)
+        if args.command == "serve":
+            return cmd_serve(args)
     except Exception as exc:
         return handle_cli_error(exc)
 

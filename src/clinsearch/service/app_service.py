@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import threading
 import uuid
 from pathlib import Path
 from typing import Literal
+
+import torch
 
 from clinsearch import __version__
 from clinsearch.core.config import Settings, get_settings
@@ -27,12 +30,22 @@ from clinsearch.retrieval.protocols import ChunkResolverProtocol
 from clinsearch.service.models import ApplicationStats
 
 
+def resolve_runtime_device(configured_device: str) -> Literal["cpu", "cuda"]:
+    """Resolve configured device (auto/cpu/cuda) to authoritative execution device."""
+    if configured_device == "cpu":
+        return "cpu"
+    if configured_device == "cuda":
+        return "cuda"
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
 class ClinSearchAppService:
     """Orchestration facade unifying indexing, retrieval, reranking, and evidence-grounded RAG.
 
     Guarantees:
     - Verified index loading and chunk alignment at startup.
     - Zero neural weight loading during instantiation (lazy model lifecycle).
+    - Thread-safe lazy model initialization under concurrent access.
     - Preserves snapshot-bound provenance.
     - Deterministic mode selection: per-call -> constructor override -> settings.generation_mode.
     """
@@ -54,6 +67,14 @@ class ClinSearchAppService:
         self._generation_mode: Literal["real", "mock"] = (
             generation_mode if generation_mode is not None else self._settings.generation_mode
         )
+        self._resolved_device: Literal["cpu", "cuda"] = resolve_runtime_device(
+            self._settings.device
+        )
+
+        # Thread synchronization primitives for lazy model initialization
+        self._query_encoder_lock = threading.Lock()
+        self._cross_encoder_lock = threading.Lock()
+        self._generator_lock = threading.Lock()
 
         # 1. Load and verify index artifacts via IndexRepository
         self._repo = IndexRepository(base_path=self._index_dir)
@@ -67,9 +88,7 @@ class ClinSearchAppService:
         self._index_service = HybridIndexService(repository=self._repo)
 
         # 2. Embedding configuration and compatibility validation
-        self._embedding_config = embedding_config or EmbeddingConfig(
-            device="cpu" if self._settings.device == "cpu" else "auto"
-        )
+        self._embedding_config = embedding_config or EmbeddingConfig(device=self._resolved_device)
         if self._manifest.embedding_fingerprint != self._embedding_config.fingerprint:
             raise IncompatibleIndexError(
                 f"Index embedding fingerprint '{self._manifest.embedding_fingerprint}' "
@@ -84,10 +103,11 @@ class ClinSearchAppService:
             config=self._embedding_config,
         )
 
-        reranker_device = "cuda" if self._settings.device == "cuda" else "cpu"
-        self._reranker = reranker or MedCPTReranker(config=RerankerConfig(device=reranker_device))
+        self._reranker = reranker or MedCPTReranker(
+            config=RerankerConfig(device=self._resolved_device)
+        )
         self._generator = generator or HuggingFaceChatGenerator(
-            device=reranker_device,
+            device=self._resolved_device,
         )
 
         # 4. Wire RetrievalPipeline
@@ -96,6 +116,10 @@ class ClinSearchAppService:
             resolver=self._resolver,
             reranker=self._reranker,
         )
+
+    @property
+    def version(self) -> str:
+        return __version__
 
     @property
     def index_id(self) -> str:
@@ -108,6 +132,10 @@ class ClinSearchAppService:
     @property
     def generation_mode(self) -> Literal["real", "mock"]:
         return self._generation_mode
+
+    @property
+    def resolved_device(self) -> Literal["cpu", "cuda"]:
+        return self._resolved_device
 
     @property
     def resolver(self) -> ChunkResolverProtocol:
@@ -128,6 +156,42 @@ class ClinSearchAppService:
             return bool(self._generator._initialized)
         return False
 
+    def _ensure_query_encoder(self) -> None:
+        """Thread-safely ensure query encoder neural weights are initialized."""
+        if not self._is_query_encoder_loaded():
+            with self._query_encoder_lock:
+                if not self._is_query_encoder_loaded():
+                    if hasattr(self._embedder, "_load_query_encoder") and callable(
+                        self._embedder._load_query_encoder
+                    ):
+                        self._embedder._load_query_encoder(self._embedding_config)
+                    elif hasattr(self._embedder, "_ensure_initialized") and callable(
+                        self._embedder._ensure_initialized
+                    ):
+                        self._embedder._ensure_initialized()
+
+    def _ensure_cross_encoder(self) -> None:
+        """Thread-safely ensure cross-encoder reranker weights are initialized."""
+        if not self._is_cross_encoder_loaded():
+            with self._cross_encoder_lock:
+                if (
+                    not self._is_cross_encoder_loaded()
+                    and hasattr(self._reranker, "_ensure_initialized")
+                    and callable(self._reranker._ensure_initialized)
+                ):
+                    self._reranker._ensure_initialized()
+
+    def _ensure_generator(self, provider: GenerationProviderProtocol) -> None:
+        """Thread-safely ensure real generator weights are initialized."""
+        if provider is self._generator and not self._is_generator_loaded():
+            with self._generator_lock:
+                if (
+                    not self._is_generator_loaded()
+                    and hasattr(self._generator, "_ensure_initialized")
+                    and callable(self._generator._ensure_initialized)
+                ):
+                    self._generator._ensure_initialized()
+
     def search(
         self,
         query_text: str,
@@ -145,6 +209,8 @@ class ClinSearchAppService:
             Authoritative RetrievalResult model.
         """
         qid = query_id or f"q_{uuid.uuid4().hex[:12]}"
+        self._ensure_query_encoder()
+        self._ensure_cross_encoder()
         query_embedding = self._embedding_service.embed_query(query_text)
         return self._retrieval_pipeline.retrieve(
             query_id=qid,
@@ -181,6 +247,10 @@ class ClinSearchAppService:
             MockGenerationProvider() if effective_mode == "mock" else self._generator
         )
 
+        self._ensure_query_encoder()
+        self._ensure_cross_encoder()
+        self._ensure_generator(provider)
+
         rag_pipeline = RagPipeline(
             retrieval_pipeline=self._retrieval_pipeline,
             chunk_resolver=self._resolver,
@@ -213,5 +283,5 @@ class ClinSearchAppService:
                 "generator": self._is_generator_loaded(),
             },
             generation_mode=self._generation_mode,
-            device=self._settings.device,
+            device=self._resolved_device,
         )

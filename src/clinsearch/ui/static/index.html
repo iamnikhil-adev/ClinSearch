@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ClinSearch: Biomedical Literature Search and Evidence-Grounded Generation Dashboard">
+  <title>ClinSearch | Evidence-Grounded Biomedical Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Biomedical Safety Notice -->
+    <aside class="safety-banner" id="safety-disclaimer" role="alert">
+      <div class="safety-banner-content">
+        <span class="safety-icon" aria-hidden="true">&#9888;</span>
+        <div class="safety-text">
+          <strong>Biomedical Research Notice:</strong> ClinSearch is an academic information retrieval and evidence synthesis system for research support. It is <strong>not</strong> an autonomous diagnostic tool, does <strong>not</strong> provide treatment recommendations, and does <strong>not</strong> replace clinical judgment.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Top Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-brand">
+        <div class="brand-logo" aria-hidden="true">CS</div>
+        <div class="brand-info">
+          <h1>ClinSearch</h1>
+          <span class="brand-tagline">Evidence-Grounded Biomedical Search</span>
+        </div>
+      </div>
+      <div class="runtime-badges" id="runtime-badges">
+        <div class="badge badge-pulse" id="badge-health" title="Service Health">
+          <span class="status-dot"></span>
+          <span id="health-text">Connecting...</span>
+        </div>
+        <div class="badge" id="badge-index" title="Active Verified Index">
+          <span class="badge-label">Index:</span>
+          <span id="index-text">--</span>
+        </div>
+        <div class="badge" id="badge-device" title="Resolved Compute Device">
+          <span class="badge-label">Device:</span>
+          <span id="device-text">--</span>
+        </div>
+        <div class="badge" id="badge-mode" title="Default Generation Mode">
+          <span class="badge-label">Mode:</span>
+          <span id="mode-text">--</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-content">
+      <!-- Query / Control Center -->
+      <section class="card query-card">
+        <div class="card-header">
+          <h2>Biomedical Query & Synthesis</h2>
+          <span class="card-subtitle">Ask clinical questions or retrieve ranked literature evidence</span>
+        </div>
+        <form id="search-form" class="query-form" onsubmit="return false;">
+          <div class="textarea-wrapper">
+            <label for="query-input" class="visually-hidden">Biomedical Query</label>
+            <textarea
+              id="query-input"
+              rows="3"
+              placeholder="Enter a biomedical or clinical question (e.g. What are the common neurological manifestations of anti-NMDA receptor encephalitis?)..."
+              required
+            ></textarea>
+          </div>
+
+          <!-- Example Queries -->
+          <div class="examples-container">
+            <span class="examples-label">Example queries:</span>
+            <div class="chips-list">
+              <button type="button" class="chip" data-query="What are the clinical presentations of anti-NMDA receptor encephalitis?">Anti-NMDA Encephalitis</button>
+              <button type="button" class="chip" data-query="What is the therapeutic mechanism of metformin in cardiovascular outcomes?">Metformin Mechanisms</button>
+              <button type="button" class="chip" data-query="First-line pharmacotherapy for pulmonary arterial hypertension">PAH Therapies</button>
+            </div>
+          </div>
+
+          <!-- Form Controls -->
+          <div class="form-actions">
+            <div class="action-options">
+              <div class="option-group">
+                <label for="top-k-select">Evidence Chunks (top_k):</label>
+                <select id="top-k-select" name="top_k">
+                  <option value="3">3 Chunks</option>
+                  <option value="5" selected>5 Chunks</option>
+                  <option value="10">10 Chunks</option>
+                  <option value="15">15 Chunks</option>
+                </select>
+              </div>
+              <div class="option-group">
+                <label for="mode-select">Execution Mode:</label>
+                <select id="mode-select" name="mode">
+                  <option value="real">Real (Neural)</option>
+                  <option value="mock">Mock (Offline)</option>
+                </select>
+              </div>
+            </div>
+            <div class="action-buttons">
+              <button type="button" id="btn-search" class="btn btn-secondary">
+                <span class="btn-icon">&#128269;</span> Search Literature
+              </button>
+              <button type="button" id="btn-ask" class="btn btn-primary">
+                <span class="btn-icon">&#10024;</span> Ask ClinSearch
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Status and Notification Feedback -->
+      <section id="feedback-area" class="feedback-area" aria-live="polite">
+        <div id="loading-spinner" class="spinner-container hidden">
+          <div class="spinner"></div>
+          <p id="spinner-msg">Retrieving and synthesizing evidence...</p>
+        </div>
+        <div id="error-banner" class="alert alert-error hidden">
+          <span class="alert-icon">&#10060;</span>
+          <div class="alert-body">
+            <strong id="error-title">Error</strong>
+            <p id="error-detail">An error occurred.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results Workspace -->
+      <section id="results-workspace" class="results-workspace hidden">
+        <!-- Abstention Display Card -->
+        <article id="abstain-card" class="card card-warning hidden">
+          <div class="card-header">
+            <h3>&#128683; System Abstained from Answering</h3>
+          </div>
+          <div class="card-body">
+            <p id="abstain-reason" class="abstain-text">Insufficient biomedical evidence was retrieved to support a confident answer.</p>
+          </div>
+        </article>
+
+        <!-- Synthesized Answer Card -->
+        <article id="answer-card" class="card answer-card hidden">
+          <div class="card-header">
+            <div class="header-title-group">
+              <h3>Synthesized Clinical Answer</h3>
+              <span id="answer-status-pill" class="pill pill-success">Answered</span>
+            </div>
+            <button type="button" id="btn-copy-answer" class="btn-text" title="Copy answer">Copy</button>
+          </div>
+          <div class="card-body">
+            <div id="answer-content" class="answer-content"></div>
+          </div>
+
+          <!-- Claim Verification Table -->
+          <div class="claims-section">
+            <h4>Claim Grounding Verification</h4>
+            <div class="table-responsive">
+              <table class="claims-table">
+                <thead>
+                  <tr>
+                    <th>Claim Statement</th>
+                    <th>Status</th>
+                    <th>Cited Evidence</th>
+                  </tr>
+                </thead>
+                <tbody id="claims-table-body">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <!-- Evidence Inspector Cards -->
+        <article id="evidence-panel" class="card evidence-panel">
+          <div class="card-header">
+            <h3>Retrieved Evidence Passages (<span id="evidence-count">0</span>)</h3>
+            <span class="card-subtitle">Click citations ([E#]) above to inspect supporting text</span>
+          </div>
+          <div id="evidence-cards-container" class="evidence-grid">
+            <!-- Evidence cards dynamically injected here -->
+          </div>
+        </article>
+
+        <!-- Provenance & Latency Footer -->
+        <article id="provenance-card" class="card provenance-card">
+          <div class="card-header">
+            <h4>Pipeline Provenance & Performance</h4>
+          </div>
+          <div class="card-body provenance-grid">
+            <div class="stat-item">
+              <span class="stat-label">Total Latency</span>
+              <span class="stat-value" id="stat-latency">-- ms</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Candidate Chunks</span>
+              <span class="stat-value" id="stat-candidates">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Index ID</span>
+              <span class="stat-value font-mono" id="stat-index-id">--</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Model Engine</span>
+              <span class="stat-value" id="stat-engine">--</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>ClinSearch &copy; 2026 &bull; Advanced Biomedical Information Retrieval &bull; Portfolio Engineering Project</p>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
