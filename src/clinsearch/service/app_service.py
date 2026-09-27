@@ -1,0 +1,217 @@
+"""ClinSearch application service orchestration facade."""
+
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+from typing import Literal
+
+from clinsearch import __version__
+from clinsearch.core.config import Settings, get_settings
+from clinsearch.data.embeddings.medcpt import MedCPTEmbedder
+from clinsearch.data.embeddings.models import EmbeddingConfig
+from clinsearch.data.embeddings.service import EmbeddingService
+from clinsearch.data.indexing.exceptions import IncompatibleIndexError
+from clinsearch.data.indexing.persistence import IndexRepository
+from clinsearch.data.indexing.service import HybridIndexService
+from clinsearch.generation.hf_provider import HuggingFaceChatGenerator
+from clinsearch.generation.mock_provider import MockGenerationProvider
+from clinsearch.generation.models import RagResponse
+from clinsearch.generation.pipeline import RagPipeline
+from clinsearch.generation.protocols import GenerationProviderProtocol
+from clinsearch.reranking.medcpt_reranker import MedCPTReranker
+from clinsearch.reranking.models import RerankerConfig
+from clinsearch.retrieval.models import RetrievalResult
+from clinsearch.retrieval.pipeline import RetrievalPipeline
+from clinsearch.retrieval.protocols import ChunkResolverProtocol
+from clinsearch.service.models import ApplicationStats
+
+
+class ClinSearchAppService:
+    """Orchestration facade unifying indexing, retrieval, reranking, and evidence-grounded RAG.
+
+    Guarantees:
+    - Verified index loading and chunk alignment at startup.
+    - Zero neural weight loading during instantiation (lazy model lifecycle).
+    - Preserves snapshot-bound provenance.
+    - Deterministic mode selection: per-call -> constructor override -> settings.generation_mode.
+    """
+
+    def __init__(
+        self,
+        index_id: str | None = None,
+        index_dir: Path | None = None,
+        generation_mode: Literal["real", "mock"] | None = None,
+        settings: Settings | None = None,
+        embedder: MedCPTEmbedder | None = None,
+        embedding_config: EmbeddingConfig | None = None,
+        reranker: MedCPTReranker | None = None,
+        generator: HuggingFaceChatGenerator | None = None,
+    ) -> None:
+        self._settings = settings or get_settings()
+        self._index_dir = Path(index_dir) if index_dir is not None else self._settings.index_dir
+        self._index_id = index_id if index_id is not None else self._settings.default_index_id
+        self._generation_mode: Literal["real", "mock"] = (
+            generation_mode if generation_mode is not None else self._settings.generation_mode
+        )
+
+        # 1. Load and verify index artifacts via IndexRepository
+        self._repo = IndexRepository(base_path=self._index_dir)
+        (
+            self._dense_index,
+            self._lexical_index,
+            self._manifest,
+            self._resolver,
+        ) = self._repo.load_with_resolver(self._index_id)
+
+        self._index_service = HybridIndexService(repository=self._repo)
+
+        # 2. Embedding configuration and compatibility validation
+        self._embedding_config = embedding_config or EmbeddingConfig(
+            device="cpu" if self._settings.device == "cpu" else "auto"
+        )
+        if self._manifest.embedding_fingerprint != self._embedding_config.fingerprint:
+            raise IncompatibleIndexError(
+                f"Index embedding fingerprint '{self._manifest.embedding_fingerprint}' "
+                f"does not match active embedding configuration "
+                f"'{self._embedding_config.fingerprint}'."
+            )
+
+        # 3. Initialize uninstantiated / lazy adapters (ZERO neural weights loaded)
+        self._embedder = embedder or MedCPTEmbedder()
+        self._embedding_service = EmbeddingService(
+            provider=self._embedder,
+            config=self._embedding_config,
+        )
+
+        reranker_device = "cuda" if self._settings.device == "cuda" else "cpu"
+        self._reranker = reranker or MedCPTReranker(config=RerankerConfig(device=reranker_device))
+        self._generator = generator or HuggingFaceChatGenerator(
+            device=reranker_device,
+        )
+
+        # 4. Wire RetrievalPipeline
+        self._retrieval_pipeline = RetrievalPipeline(
+            index_service=self._index_service,
+            resolver=self._resolver,
+            reranker=self._reranker,
+        )
+
+    @property
+    def index_id(self) -> str:
+        return self._index_id
+
+    @property
+    def index_dir(self) -> Path:
+        return self._index_dir
+
+    @property
+    def generation_mode(self) -> Literal["real", "mock"]:
+        return self._generation_mode
+
+    @property
+    def resolver(self) -> ChunkResolverProtocol:
+        return self._resolver
+
+    def _is_query_encoder_loaded(self) -> bool:
+        if hasattr(self._embedder, "_query_model"):
+            return self._embedder._query_model is not None
+        return False
+
+    def _is_cross_encoder_loaded(self) -> bool:
+        if hasattr(self._reranker, "_initialized"):
+            return bool(self._reranker._initialized)
+        return False
+
+    def _is_generator_loaded(self) -> bool:
+        if hasattr(self._generator, "_initialized"):
+            return bool(self._generator._initialized)
+        return False
+
+    def search(
+        self,
+        query_text: str,
+        top_k: int = 10,
+        query_id: str | None = None,
+    ) -> RetrievalResult:
+        """Execute multi-stage hybrid search with cross-encoder reranking.
+
+        Args:
+            query_text: Raw biomedical search query.
+            top_k: Number of ranked candidates to return.
+            query_id: Optional query identifier (auto-generated if omitted).
+
+        Returns:
+            Authoritative RetrievalResult model.
+        """
+        qid = query_id or f"q_{uuid.uuid4().hex[:12]}"
+        query_embedding = self._embedding_service.embed_query(query_text)
+        return self._retrieval_pipeline.retrieve(
+            query_id=qid,
+            query=query_embedding,
+            dense_index=self._dense_index,
+            lexical_index=self._lexical_index,
+            manifest=self._manifest,
+            top_k=top_k,
+        )
+
+    def ask(
+        self,
+        question: str,
+        top_k: int = 5,
+        query_id: str | None = None,
+        mode: Literal["real", "mock"] | None = None,
+    ) -> RagResponse:
+        """Execute evidence-grounded biomedical RAG question answering.
+
+        Args:
+            question: Biomedical question.
+            top_k: Number of evidence candidates to retrieve.
+            query_id: Optional query identifier (auto-generated if omitted).
+            mode: Override generation mode ('real' or 'mock').
+
+        Returns:
+            Authoritative RagResponse model.
+        """
+        effective_mode: Literal["real", "mock"] = mode or self._generation_mode
+        qid = query_id or f"q_{uuid.uuid4().hex[:12]}"
+
+        # Select generation provider based on effective mode
+        provider: GenerationProviderProtocol = (
+            MockGenerationProvider() if effective_mode == "mock" else self._generator
+        )
+
+        rag_pipeline = RagPipeline(
+            retrieval_pipeline=self._retrieval_pipeline,
+            chunk_resolver=self._resolver,
+            provider=provider,
+        )
+
+        query_embedding = self._embedding_service.embed_query(question)
+        return rag_pipeline.generate_answer(
+            query_id=qid,
+            query=query_embedding,
+            dense_index=self._dense_index,
+            lexical_index=self._lexical_index,
+            manifest=self._manifest,
+            top_k=top_k,
+        )
+
+    def get_stats(self) -> ApplicationStats:
+        """Return runtime observability statistics without loading neural weights."""
+        return ApplicationStats(
+            app_name=self._settings.app_name,
+            version=__version__,
+            environment=self._settings.env,
+            index_id=self._index_id,
+            corpus_snapshot_id=self._manifest.corpus_snapshot_id,
+            corpus_snapshot_digest=self._manifest.corpus_snapshot_digest,
+            total_chunks=len(self._resolver),
+            models_loaded={
+                "query_encoder": self._is_query_encoder_loaded(),
+                "cross_encoder": self._is_cross_encoder_loaded(),
+                "generator": self._is_generator_loaded(),
+            },
+            generation_mode=self._generation_mode,
+            device=self._settings.device,
+        )

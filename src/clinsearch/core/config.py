@@ -1,6 +1,7 @@
 """Application configuration management using Pydantic Settings."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -39,6 +40,38 @@ class Settings(BaseSettings):
     app_name: str = Field(
         default="ClinSearch",
         description="Public display name of the application.",
+    )
+    data_dir: Path = Field(
+        default=Path("data"),
+        description="Base data directory.",
+    )
+    corpus_dir: Path = Field(
+        default=Path("data/corpus"),
+        description="Canonical document corpus directory.",
+    )
+    index_dir: Path = Field(
+        default=Path("data/indexes"),
+        description="Persistent search index directory.",
+    )
+    default_index_id: str = Field(
+        default="demo_v1",
+        description="Default search index identifier.",
+    )
+    generation_mode: Literal["real", "mock"] = Field(
+        default="real",
+        description="Default RAG generation execution mode.",
+    )
+    device: Literal["auto", "cpu", "cuda"] = Field(
+        default="auto",
+        description="Execution device for neural models.",
+    )
+    server_host: str = Field(
+        default="127.0.0.1",
+        description="FastAPI server bind host.",
+    )
+    server_port: int = Field(
+        default=8000,
+        description="FastAPI server bind port.",
     )
 
 
