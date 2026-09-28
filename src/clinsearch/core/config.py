@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="CLINSEARCH_",
+        populate_by_name=True,
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -72,6 +73,7 @@ class Settings(BaseSettings):
     server_port: int = Field(
         default=8000,
         description="FastAPI server bind port.",
+        validation_alias=AliasChoices("PORT", "CLINSEARCH_SERVER_PORT", "server_port"),
     )
 
 

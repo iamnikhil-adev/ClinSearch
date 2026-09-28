@@ -51,3 +51,29 @@ def test_get_settings_caching() -> None:
     settings_a = get_settings()
     settings_b = get_settings()
     assert settings_a is settings_b
+
+
+def test_settings_port_environment_handling(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify server_port resolves Render PORT, CLINSEARCH_SERVER_PORT, and defaults."""
+    # 1. Default without environment overrides
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("CLINSEARCH_SERVER_PORT", raising=False)
+    assert Settings().server_port == 8000
+
+    # 2. Render cloud environment with PORT
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.delenv("CLINSEARCH_SERVER_PORT", raising=False)
+    assert Settings().server_port == 10000
+
+    # 3. Local development override with CLINSEARCH_SERVER_PORT
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.setenv("CLINSEARCH_SERVER_PORT", "9090")
+    assert Settings().server_port == 9090
+
+    # 4. Cloud precedence: PORT takes precedence over CLINSEARCH_SERVER_PORT
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.setenv("CLINSEARCH_SERVER_PORT", "8000")
+    assert Settings().server_port == 10000
+
+    # 5. Explicit constructor kwargs take precedence
+    assert Settings(server_port=7777).server_port == 7777

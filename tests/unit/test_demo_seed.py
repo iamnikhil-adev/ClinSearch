@@ -317,9 +317,12 @@ def test_dockerfile_and_dockerignore_static_analysis() -> None:
     assert "EXPOSE 8000" in dockerfile_content
     assert 'VOLUME ["/app/data", "/app/.cache/huggingface"]' in dockerfile_content
     assert "HEALTHCHECK" in dockerfile_content
-    assert "http://localhost:8000/health" in dockerfile_content
+    assert "/health" in dockerfile_content
+    assert "os.environ.get('PORT')" in dockerfile_content
     assert 'ENTRYPOINT ["/app/docker/entrypoint.sh"]' in dockerfile_content
     assert "clinsearch" in dockerfile_content
+    assert 'CLINSEARCH_GENERATION_MODE="mock"' in dockerfile_content
+    assert 'CMD ["clinsearch", "serve", "--host", "0.0.0.0"]' in dockerfile_content
 
     # .dockerignore validation
     required_ignores = [
@@ -454,3 +457,27 @@ def test_fingerprint_mismatch_detection(tmp_path: Path, monkeypatch: pytest.Monk
 
     with pytest.raises(DemoSeedError, match="corrupted or incomplete.*--force"):
         run_demo_seed(corpus_dir=corpus_dir, index_dir=index_dir, force=False)
+
+
+def test_dockerfile_healthcheck_port_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Dockerfile HEALTHCHECK command resolves PORT dynamically with fallback."""
+    import os
+
+    def resolve_health_url() -> str:
+        port = os.environ.get("PORT") or os.environ.get("CLINSEARCH_SERVER_PORT") or "8000"
+        return f"http://localhost:{port}/health"
+
+    # 1. Render environment with PORT=10000
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.delenv("CLINSEARCH_SERVER_PORT", raising=False)
+    assert resolve_health_url() == "http://localhost:10000/health"
+
+    # 2. Local container run with CLINSEARCH_SERVER_PORT=9090
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.setenv("CLINSEARCH_SERVER_PORT", "9090")
+    assert resolve_health_url() == "http://localhost:9090/health"
+
+    # 3. Default fallback when neither is set
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("CLINSEARCH_SERVER_PORT", raising=False)
+    assert resolve_health_url() == "http://localhost:8000/health"

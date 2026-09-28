@@ -720,6 +720,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
             os.environ["CLINSEARCH_SERVER_HOST"] = host
         if port:
             os.environ["CLINSEARCH_SERVER_PORT"] = str(port)
+            if "PORT" in os.environ:
+                os.environ["PORT"] = str(port)
 
         get_settings.cache_clear()
 

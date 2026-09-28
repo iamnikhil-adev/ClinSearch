@@ -45,7 +45,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     CLINSEARCH_INDEX_DIR="/app/data/indexes" \
     CLINSEARCH_DEFAULT_INDEX_ID="demo_v1" \
     CLINSEARCH_SERVER_HOST="0.0.0.0" \
-    CLINSEARCH_SERVER_PORT="8000"
+    CLINSEARCH_GENERATION_MODE="mock"
 
 # Prepare persistent data and model cache directories with unprivileged ownership
 RUN mkdir -p /app/data /app/.cache/huggingface && \
@@ -58,8 +58,8 @@ EXPOSE 8000
 VOLUME ["/app/data", "/app/.cache/huggingface"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+  CMD python -c "import os, urllib.request; port = os.environ.get('PORT') or os.environ.get('CLINSEARCH_SERVER_PORT') or '8000'; urllib.request.urlopen(f'http://localhost:{port}/health')"
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 
-CMD ["clinsearch", "serve", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["clinsearch", "serve", "--host", "0.0.0.0"]

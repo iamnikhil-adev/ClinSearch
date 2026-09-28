@@ -154,3 +154,38 @@ def test_serve_reload_omitted_flags_fallback():
             reload=True,
             factory=True,
         )
+
+
+def test_serve_cli_parser_resolves_port_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify serve CLI parser defaults reflect Render PORT environment variable."""
+    monkeypatch.setenv("PORT", "10000")
+    get_settings.cache_clear()
+    parser = create_parser()
+
+    # Omitted --port uses PORT from environment
+    args = parser.parse_args(["serve", "--host", "0.0.0.0"])
+    assert args.port == 10000
+    assert args.host == "0.0.0.0"
+
+    # Explicit --port flag overrides environment
+    explicit_args = parser.parse_args(["serve", "--port", "8080"])
+    assert explicit_args.port == 8080
+
+
+def test_serve_execution_with_render_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify clinsearch serve binds to 0.0.0.0 and PORT when executed in container mode."""
+    monkeypatch.setenv("PORT", "10000")
+    get_settings.cache_clear()
+
+    mock_app = MagicMock()
+    with (
+        patch("clinsearch.api.app.create_app", return_value=mock_app),
+        patch("uvicorn.run") as mock_uvicorn_run,
+    ):
+        code = main(["serve", "--host", "0.0.0.0"])
+        assert code == 0
+        mock_uvicorn_run.assert_called_once_with(
+            mock_app,
+            host="0.0.0.0",
+            port=10000,
+        )
