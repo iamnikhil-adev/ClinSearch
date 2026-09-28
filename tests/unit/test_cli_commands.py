@@ -25,6 +25,10 @@ from clinsearch.retrieval.models import RetrievalResult
 class TestCliCorpusIngest:
     """Tests for 'clinsearch corpus ingest'."""
 
+    @pytest.fixture(autouse=True)
+    def _mock_pubmed_env(self, pubmed_test_env: None) -> None:
+        """Ensure deterministic offline PubMed environment for corpus ingest commands."""
+
     @patch("clinsearch.data.corpus.ingest.ingest_to_corpus")
     def test_corpus_ingest_query(
         self, mock_ingest, capsys: pytest.CaptureFixture[str], tmp_path: Path

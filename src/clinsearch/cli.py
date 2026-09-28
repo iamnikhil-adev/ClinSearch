@@ -397,10 +397,10 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         RawPubMedStore,
     )
 
-    raw_store = RawPubMedStore(base_dir=Path(args.raw_dir))
-    pipeline = PubMedIngestionPipeline(store=raw_store)
-
     try:
+        raw_store = RawPubMedStore(base_dir=Path(args.raw_dir))
+        pipeline = PubMedIngestionPipeline(store=raw_store)
+
         if args.query:
             query_req = QueryIngestionRequest(
                 query=args.query,

@@ -613,6 +613,7 @@ def test_ingest_real_m1_3_fixture_end_to_end(
     assert len(result.failed_batches) == 0
 
 
+@pytest.mark.usefixtures("pubmed_test_env")
 def test_pipeline_default_collaborators() -> None:
     pipe = PubMedIngestionPipeline()
     assert pipe.client is not None

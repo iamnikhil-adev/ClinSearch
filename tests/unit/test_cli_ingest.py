@@ -23,6 +23,11 @@ from clinsearch.data.pubmed.pipeline_models import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _mock_pubmed_env(pubmed_test_env: None) -> None:
+    """Ensure deterministic offline PubMed environment for CLI ingest commands."""
+
+
 def _make_dummy_result(
     *,
     success: bool = True,

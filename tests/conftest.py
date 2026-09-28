@@ -42,6 +42,12 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> Generator[None, Any]:
 
 
 @pytest.fixture
+def pubmed_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Provide deterministic offline email configuration for PubMed clients."""
+    monkeypatch.setenv("CLINSEARCH_PUBMED_EMAIL", "test-offline@example.org")
+
+
+@pytest.fixture
 def sample_settings() -> Settings:
     """Provide a default Settings instance for tests."""
     return Settings()

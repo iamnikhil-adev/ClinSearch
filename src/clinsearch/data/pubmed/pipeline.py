@@ -47,12 +47,13 @@ class PubMedIngestionPipeline:
         client: PubMedClient | None = None,
         store: RawPubMedStore | None = None,
         parser: PubMedArticleParser | None = None,
+        config: PubMedConfig | None = None,
     ) -> None:
         if client is not None:
             self._client = client
         else:
-            config = PubMedConfig()  # type: ignore[call-arg]
-            self._client = PubMedClient(config)
+            effective_config = config or PubMedConfig()  # type: ignore[call-arg]
+            self._client = PubMedClient(effective_config)
         self._store = store or RawPubMedStore(base_dir=Path("data/raw/pubmed"))
         self._parser = parser or PubMedArticleParser()
 
