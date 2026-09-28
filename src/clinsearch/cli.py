@@ -239,9 +239,20 @@ def create_parser() -> argparse.ArgumentParser:
     eval_parser.add_argument(
         "--mode",
         type=str,
-        choices=["rag", "retrieval"],
+        choices=["rag", "retrieval", "beir"],
         default="rag",
         help="Evaluation mode (default: rag).",
+    )
+    eval_parser.add_argument(
+        "--dataset",
+        type=str,
+        default="scifact",
+        help="Target BEIR dataset identifier (default: scifact).",
+    )
+    eval_parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Run smoke test on 20 queries first (beir mode).",
     )
     eval_parser.add_argument(
         "--benchmark",
@@ -606,6 +617,24 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from clinsearch.evaluation.rag_evaluator import RagEvaluator
     from clinsearch.evaluation.rag_models import RagEvalDataset, RagEvaluationReport, RagRun
     from clinsearch.service.app_service import ClinSearchAppService
+
+    # 0. Handle BEIR benchmark mode
+    if args.mode == "beir":
+        if args.dataset != "scifact":
+            print(
+                f"Error [Unsupported Dataset]: BEIR dataset '{args.dataset}' is not supported. "
+                "Supported datasets: 'scifact'",
+                file=sys.stderr,
+            )
+            return 1
+        from clinsearch.evaluation.scifact_benchmark import run_scifact_benchmark
+
+        run_scifact_benchmark(
+            data_dir="data",
+            results_dir="results",
+            smoke_test=getattr(args, "smoke_test", False),
+        )
+        return 0
 
     # 1. Resolve benchmark path
     if args.benchmark:
