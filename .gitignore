@@ -60,3 +60,7 @@ coverage.xml
 # Operating system artifacts
 .DS_Store
 Thumbs.db
+
+# Project data directory (downloads, corpora, indexes)
+data/
+
