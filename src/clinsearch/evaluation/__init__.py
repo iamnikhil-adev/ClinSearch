@@ -1,5 +1,9 @@
 """Retrieval and generation evaluation metrics, benchmarks, and report generators."""
 
+from clinsearch.evaluation.beir import (
+    convert_beir_corpus_to_documents,
+    convert_beir_qrels_to_dataset,
+)
 from clinsearch.evaluation.datasets import (
     dump_qrels_to_json,
     load_qrels_from_json,
@@ -70,6 +74,8 @@ __all__ = [
     "compute_ndcg_at_k",
     "compute_precision_at_k",
     "compute_recall_at_k",
+    "convert_beir_corpus_to_documents",
+    "convert_beir_qrels_to_dataset",
     "dump_qrels_to_json",
     "format_evaluation_report",
     "load_qrels_from_json",

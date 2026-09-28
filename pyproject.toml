@@ -27,6 +27,9 @@ dev = [
     "pytest-cov>=6.0.0",
     "ruff>=0.9.0",
 ]
+beir = [
+    "beir>=2.2.0",
+]
 
 [project.scripts]
 clinsearch = "clinsearch.cli:main"
@@ -76,6 +79,10 @@ disallow_incomplete_defs = false
 
 [[tool.mypy.overrides]]
 module = "faiss"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "beir.*"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
