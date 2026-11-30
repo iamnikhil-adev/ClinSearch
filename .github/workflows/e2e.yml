@@ -1,0 +1,46 @@
+name: E2E (real models)
+
+# Exercises every dashboard setting against the real MedCPT encoders, cross-encoder and
+# Qwen2.5-1.5B generator. Slow (~15-25 min on a CPU runner), so it runs on demand and on
+# pull requests that touch the retrieval, generation, service, API or UI code.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "src/clinsearch/**"
+      - "scripts/e2e_smoke.py"
+      - ".github/workflows/e2e.yml"
+
+jobs:
+  e2e:
+    name: End-to-end smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        # Pinned to astral-sh/setup-uv commit SHA (v5 release line)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.14
+        run: uv python install 3.14
+
+      - name: Install dependencies with uv
+        run: uv sync --locked
+
+      - name: Cache Hugging Face models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-${{ hashFiles('src/clinsearch/data/embeddings/models.py', 'src/clinsearch/reranking/models.py', 'src/clinsearch/generation/hf_provider.py') }}
+
+      - name: Run end-to-end smoke test
+        env:
+          CLINSEARCH_DEVICE: cpu
+        run: uv run python scripts/e2e_smoke.py

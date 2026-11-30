@@ -1,0 +1,55 @@
+name: Deploy to Hugging Face Space
+
+# Mirrors the app onto a Docker Space whenever main changes. The Space builds the Dockerfile.
+#
+# One-time setup (repository Settings -> Secrets and variables -> Actions):
+#   secret   HF_TOKEN  a Hugging Face access token with write access to the Space
+#   variable HF_SPACE  the Space id, e.g. "your-username/clinsearch"
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hf-space
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Push to Hugging Face Space
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Assemble Space contents
+        run: |
+          mkdir -p space
+          cp -r Dockerfile .dockerignore pyproject.toml uv.lock src docker space/
+          # A Space reads its configuration from YAML front matter in README.md
+          cat docker/space_header.md README.md > space/README.md
+
+      - name: Upload to Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          pip install --quiet "huggingface_hub>=1.0"
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space = os.environ["HF_SPACE"]
+          api.create_repo(space, repo_type="space", space_sdk="docker", exist_ok=True)
+          api.upload_folder(
+              folder_path="space",
+              repo_id=space,
+              repo_type="space",
+              commit_message=f"Deploy {os.environ['GITHUB_SHA'][:7]} from GitHub",
+              delete_patterns=["*"],
+          )
+          print(f"Deployed to https://huggingface.co/spaces/{space}")
+          PY

@@ -6,9 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from clinsearch.api.models import AskApiRequest, HealthResponse, SearchApiRequest
+from clinsearch.api.models import (
+    AskApiRequest,
+    HealthResponse,
+    SearchApiRequest,
+    SearchApiResponse,
+)
 from clinsearch.generation.models import RagResponse
-from clinsearch.retrieval.models import RetrievalResult
 from clinsearch.service.app_service import ClinSearchAppService
 from clinsearch.service.models import ApplicationStats
 
@@ -52,16 +56,19 @@ def get_stats(service: ServiceDep) -> ApplicationStats:
 
 @router.post(
     "/api/v1/search",
-    response_model=RetrievalResult,
+    response_model=SearchApiResponse,
     summary="Multi-stage hybrid retrieval",
     description="Execute hybrid BM25 + dense retrieval with cross-encoder neural reranking.",
 )
 def search(
     payload: SearchApiRequest,
     service: ServiceDep,
-) -> RetrievalResult:
-    """Execute hybrid search pipeline."""
-    return service.search(query_text=payload.query, top_k=payload.top_k)
+) -> SearchApiResponse:
+    """Execute hybrid search pipeline and attach passage text for each candidate."""
+    result = service.search(query_text=payload.query, top_k=payload.top_k)
+    records = service.resolver.resolve([c.chunk_id for c in result.candidates])
+    passages = {chunk_id: record.text for chunk_id, record in records.items()}
+    return SearchApiResponse(**result.model_dump(), passages=passages)
 
 
 @router.post(

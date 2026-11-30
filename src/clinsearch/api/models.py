@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from clinsearch.retrieval.models import RetrievalResult
+
 
 class HealthResponse(BaseModel):
     """Health status and runtime configuration summary."""
@@ -25,6 +27,19 @@ class SearchApiRequest(BaseModel):
 
     query: str = Field(..., min_length=1, max_length=1000, description="Biomedical search query.")
     top_k: int = Field(default=10, ge=1, le=100, description="Number of results to retrieve.")
+
+
+class SearchApiResponse(RetrievalResult):
+    """Retrieval result enriched with the passage text of every returned candidate.
+
+    The core RetrievalResult carries only chunk identifiers and scores; API clients such as
+    the dashboard also need the passage text to display results.
+    """
+
+    passages: dict[str, str] = Field(
+        default_factory=dict,
+        description="Mapping of candidate chunk_id to its passage text.",
+    )
 
 
 class AskApiRequest(BaseModel):

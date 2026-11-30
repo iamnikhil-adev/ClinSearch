@@ -18,7 +18,7 @@ from clinsearch.data.indexing.exceptions import IncompatibleIndexError
 from clinsearch.data.indexing.persistence import IndexRepository
 from clinsearch.data.indexing.service import HybridIndexService
 from clinsearch.generation.hf_provider import HuggingFaceChatGenerator
-from clinsearch.generation.mock_provider import MockGenerationProvider
+from clinsearch.generation.mock_provider import ExtractiveMockProvider
 from clinsearch.generation.models import RagResponse
 from clinsearch.generation.pipeline import RagPipeline
 from clinsearch.generation.protocols import GenerationProviderProtocol
@@ -244,7 +244,7 @@ class ClinSearchAppService:
 
         # Select generation provider based on effective mode
         provider: GenerationProviderProtocol = (
-            MockGenerationProvider() if effective_mode == "mock" else self._generator
+            ExtractiveMockProvider() if effective_mode == "mock" else self._generator
         )
 
         self._ensure_query_encoder()
