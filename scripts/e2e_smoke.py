@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient
 TOP_K_OPTIONS = (3, 5, 10, 15)
 SEARCH_QUERIES = (
     ("Paxlovid hospitalization high-risk outpatients", "35172054"),
-    ("Molnupiravir outpatient COVID-19 mortality", "34914353"),
+    ("Molnupiravir outpatient COVID-19 mortality", "36566761"),
     ("Remdesivir time to recovery hospitalized adults", "32445440"),
 )
 SUPPORTED_QUESTION = (

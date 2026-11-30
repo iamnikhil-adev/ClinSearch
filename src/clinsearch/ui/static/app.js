@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (statsRes.ok) {
         const stats = await statsRes.json();
-        modeText.textContent = (stats.generation_mode || 'real').toUpperCase();
+        modeText.textContent = stats.generation_mode === 'mock' ? 'FAST' : 'REAL';
         if (modeSelect) {
           modeSelect.value = stats.generation_mode || 'real';
         }
@@ -297,9 +297,14 @@ document.addEventListener('DOMContentLoaded', () => {
     statIndexId.textContent = (data.evidence && data.evidence[0] && data.evidence[0].index_id)
       || indexText.textContent;
     const provider = (data.generation_provenance || {}).provider || '';
-    statEngine.textContent = provider.startsWith('mock')
-      ? 'Offline extractive (no LLM)'
-      : 'HuggingFace Qwen 2.5';
+    const modelId = (data.generation_provenance || {}).model_id || '';
+    if (provider.startsWith('mock')) {
+      statEngine.textContent = 'Offline extractive (no LLM)';
+    } else if (provider === 'gemini') {
+      statEngine.textContent = `Google ${modelId || 'Gemini'}`;
+    } else {
+      statEngine.textContent = 'HuggingFace Qwen 2.5';
+    }
   }
 
   function renderClaimsTable(claims, validation) {
@@ -350,12 +355,20 @@ document.addEventListener('DOMContentLoaded', () => {
       card.id = `evidence-${citationId}`;
 
       const scoreText = ev.score !== undefined ? `Score: ${ev.score}` : '';
-      const docText = ev.document_id ? `Doc: ${ev.document_id}` : '';
-      const chunkText = ev.chunk_id ? `Chunk: ${ev.chunk_id}` : '';
+      // document_id looks like "clinsearch:pmid:35172054"; show a short PubMed link instead
+      // of the full id, and only the passage suffix of the long chunk id (full id on hover).
+      const pmidMatch = /pmid:(\d+)/i.exec(ev.document_id || '');
+      const docText = pmidMatch
+        ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${pmidMatch[1]}/" target="_blank" rel="noopener noreferrer">PMID ${pmidMatch[1]}</a>`
+        : escapeHtml(ev.document_id || '');
+      const chunkSuffix = (ev.chunk_id || '').split('__').pop();
+      const chunkText = ev.chunk_id
+        ? `<span title="${escapeHtml(ev.chunk_id)}">Passage ${escapeHtml(chunkSuffix)}</span>`
+        : '';
 
       card.innerHTML = `
         <div class="evidence-header">
-          <span class="evidence-badge">[${citationId}]</span>
+          <span class="evidence-badge">[${escapeHtml(citationId)}]</span>
           <span class="evidence-score">${scoreText}</span>
         </div>
         <div class="evidence-meta">

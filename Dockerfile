@@ -70,7 +70,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     CLINSEARCH_DEFAULT_INDEX_ID="demo_v1" \
     CLINSEARCH_SERVER_HOST="0.0.0.0" \
     CLINSEARCH_GENERATION_MODE="mock" \
-    CLINSEARCH_DEVICE="cpu"
+    CLINSEARCH_DEVICE="cpu" \
+    CLINSEARCH_WARMUP="all"
 
 RUN chmod +x /app/docker/entrypoint.sh && \
     mkdir -p /app/data && \

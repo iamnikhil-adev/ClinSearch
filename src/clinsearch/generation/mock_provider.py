@@ -124,7 +124,7 @@ _STOPWORDS = frozenset(
         "from", "into", "than", "then", "when", "does", "did", "how", "why", "who", "whom",
         "its", "their", "there", "these", "those", "have", "has", "had", "been", "being",
         "about", "after", "before", "between", "during", "over", "under", "observed", "effect",
-        "effects", "study", "trial", "patients", "results",
+        "effects", "study", "trial", "patients", "results", "plus", "versus", "among",
     }
 )  # fmt: skip
 
@@ -164,6 +164,9 @@ class ExtractiveMockProvider(MockGenerationProvider):
         question_match = _QUESTION_PATTERN.search(user_prompt)
         question = html.unescape(question_match.group("q")) if question_match else ""
         question_terms = _content_terms(question)
+        # A sentence must share several of the question's content terms to count as evidence;
+        # a single shared word such as "dose" is not enough to answer the question.
+        min_overlap = max(2, -(-len(question_terms) // 3))
 
         scored: list[tuple[int, int, str, str]] = []
         for order, match in enumerate(_EVIDENCE_ITEM_PATTERN.finditer(user_prompt)):
@@ -177,7 +180,7 @@ class ExtractiveMockProvider(MockGenerationProvider):
                 score = len(question_terms & _content_terms(sentence))
                 if score > best_score:
                     best_sentence, best_score = sentence, score
-            if best_score > 0:
+            if best_score >= min_overlap:
                 scored.append((-best_score, order, evidence_id, best_sentence))
 
         selected = sorted(scored)[: self._max_claims]

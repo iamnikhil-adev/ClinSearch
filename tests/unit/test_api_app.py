@@ -132,3 +132,51 @@ def test_openapi_docs_endpoint(test_index_environment):
     response = client.get("/docs")
     assert response.status_code == 200
     assert "Swagger UI" in response.text
+
+
+@pytest.mark.parametrize("level", ["retrieval", "all"])
+def test_startup_warmup_runs_in_background(level: str) -> None:
+    """With warmup enabled, startup triggers a background warm-up at that level."""
+    import threading
+    from unittest.mock import MagicMock
+
+    done = threading.Event()
+    service = MagicMock(spec=ClinSearchAppService)
+    service.warm_up.side_effect = lambda _level: done.set()
+
+    app = create_app(service=service, settings=Settings(warmup=level))  # type: ignore[arg-type]
+    with TestClient(app):
+        assert done.wait(timeout=5)
+    service.warm_up.assert_called_once_with(level)
+
+
+def test_startup_warmup_failure_does_not_break_startup() -> None:
+    """A failing warm-up is logged and the app keeps serving."""
+    import threading
+    from unittest.mock import MagicMock
+
+    attempted = threading.Event()
+
+    def boom(_level: str) -> None:
+        attempted.set()
+        raise RuntimeError("download failed")
+
+    service = MagicMock(spec=ClinSearchAppService)
+    service.warm_up.side_effect = boom
+    app = create_app(service=service, settings=Settings(warmup="retrieval"))
+    with TestClient(app):
+        assert attempted.wait(timeout=5)
+
+
+def test_no_warmup_by_default(test_index_environment):
+    """Default settings keep model loading fully lazy."""
+    env = test_index_environment
+    service = ClinSearchAppService(
+        index_id=env["index_id"],
+        index_dir=env["index_dir"],
+        settings=env["settings"],
+    )
+    with TestClient(create_app(service=service, settings=env["settings"])):
+        pass
+    loaded = service.get_stats().models_loaded
+    assert loaded == {"query_encoder": False, "cross_encoder": False, "generator": False}

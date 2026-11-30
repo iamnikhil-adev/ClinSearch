@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,6 +61,28 @@ class Settings(BaseSettings):
     generation_mode: Literal["real", "mock"] = Field(
         default="real",
         description="Default RAG generation execution mode.",
+    )
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Google Gemini API key. When set, real-mode answers use Gemini instead of the "
+            "local Qwen model. Also read from GEMINI_API_KEY."
+        ),
+        validation_alias=AliasChoices(
+            "CLINSEARCH_GEMINI_API_KEY", "GEMINI_API_KEY", "gemini_api_key"
+        ),
+    )
+    gemini_model: str = Field(
+        default="gemini-3.8-flash",
+        description="Gemini model used for real-mode answers when a Gemini API key is set.",
+    )
+    warmup: Literal["none", "retrieval", "all"] = Field(
+        default="none",
+        description=(
+            "Load model weights in the background when the server starts, so the first "
+            "request doesn't wait: 'retrieval' loads the MedCPT encoders, 'all' also loads "
+            "the generator. 'none' keeps loading fully lazy."
+        ),
     )
     device: Literal["auto", "cpu", "cuda"] = Field(
         default="auto",

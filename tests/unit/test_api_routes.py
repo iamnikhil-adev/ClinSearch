@@ -296,3 +296,13 @@ def test_error_mapping_unhandled_exception(
         data = response.json()
         assert data["error_type"] == "InternalServerError"
         assert "Unexpected memory error" not in data["detail"]  # sanitized
+
+
+def test_search_reports_original_query_after_brand_expansion(
+    api_client: tuple[TestClient, ClinSearchAppService],
+) -> None:
+    """Brand-name expansion is internal; the API echoes the query as typed."""
+    client, _ = api_client
+    response = client.post("/api/v1/search", json={"query": "Paxlovid outcomes", "top_k": 2})
+    assert response.status_code == 200
+    assert response.json()["query_text"] == "Paxlovid outcomes"

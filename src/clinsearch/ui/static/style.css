@@ -628,3 +628,128 @@ body {
 .hidden {
   display: none !important;
 }
+
+/* ------------------------------------------------------------------
+   Overflow & responsive fixes
+   ------------------------------------------------------------------ */
+
+/* Long identifiers, URLs and statistics (e.g. "95% CI, -9.04 to -3.59") must wrap
+   inside their container instead of spilling out of it. */
+.evidence-text,
+.answer-content,
+.claims-table td,
+.abstain-card p,
+.evidence-meta span {
+  overflow-wrap: anywhere;
+}
+
+/* Grid cards never grow wider than the viewport on small screens. */
+.evidence-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+
+.evidence-card {
+  min-width: 0;
+}
+
+.evidence-meta {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  min-width: 0;
+}
+
+.evidence-meta a {
+  color: var(--accent-cyan);
+  text-decoration: none;
+}
+
+.evidence-meta a:hover {
+  text-decoration: underline;
+}
+
+.header-title-group {
+  flex-wrap: wrap;
+}
+
+.card-header {
+  gap: 0.75rem;
+}
+
+.card-subtitle {
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .safety-banner {
+    padding: 0.6rem 1rem;
+    font-size: 0.8rem;
+  }
+
+  .navbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    position: static;
+  }
+
+  .main-content {
+    padding: 0 1rem;
+    margin: 1rem auto;
+    gap: 1rem;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .card-header {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .card-subtitle {
+    text-align: left;
+  }
+
+  .form-actions,
+  .action-options {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .option-group {
+    justify-content: space-between;
+  }
+
+  .option-group select {
+    max-width: 60%;
+  }
+
+  .action-buttons {
+    width: 100%;
+  }
+
+  .action-buttons .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .claims-table th,
+  .claims-table td {
+    padding: 0.55rem 0.4rem;
+  }
+}
+
+/* Status pills and citation badges never break mid-word; their columns size to content. */
+.pill,
+.citation-badge {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.claims-table td:not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+}
