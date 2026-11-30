@@ -12,8 +12,9 @@ Render's free and Starter plans (512 MB) are too small for the models.
 - The pinned MedCPT query encoder and cross-encoder are downloaded at build time, so the
   first search doesn't stall on a download.
 - On start, the entrypoint seeds the bundled 25-article demo corpus and index (no network).
-- Default answer mode is the fast offline extractive mode. Real mode (Qwen2.5-1.5B) loads
-  on first use; it takes a minute or two per answer on a CPU host.
+- Default answer mode is the fast offline extractive mode. Real mode uses Gemini when
+  `GEMINI_API_KEY` is set, otherwise local Qwen2.5-1.5B (loaded in the background at
+  startup; roughly a minute or more per answer on a CPU host).
 
 Build arguments:
 
@@ -41,6 +42,11 @@ docker run --rm -p 8000:8000 clinsearch
 3. Push to `main`, or run the **Deploy to Hugging Face Space** workflow by hand.
    The workflow creates the Space if it doesn't exist and uploads the app. The Space
    then builds the Dockerfile (about 10 minutes the first time).
+
+Optional, for fast real-mode answers: add a `GEMINI_API_KEY` repository secret (from
+aistudio.google.com). The deploy workflow copies it into the Space's secrets, and real mode
+then answers with Gemini in a few seconds instead of running Qwen on the CPU. Questions and
+retrieved abstracts are sent to Google's API when this is enabled.
 
 The app is then live at `https://huggingface.co/spaces/<your-username>/clinsearch`.
 

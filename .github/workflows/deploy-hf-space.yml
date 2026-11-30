@@ -5,6 +5,8 @@ name: Deploy to Hugging Face Space
 # One-time setup (repository Settings -> Secrets and variables -> Actions):
 #   secret   HF_TOKEN  a Hugging Face access token with write access to the Space
 #   variable HF_SPACE  the Space id, e.g. "your-username/clinsearch"
+#   secret   GEMINI_API_KEY  (optional) copied into the Space as a secret so real-mode
+#                            answers use Gemini
 on:
   push:
     branches: [ main ]
@@ -35,6 +37,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ${{ vars.HF_SPACE }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           pip install --quiet "huggingface_hub>=1.0"
           python - <<'PY'
@@ -51,5 +54,9 @@ jobs:
               commit_message=f"Deploy {os.environ['GITHUB_SHA'][:7]} from GitHub",
               delete_patterns=["*"],
           )
+          gemini_key = os.environ.get("GEMINI_API_KEY", "")
+          if gemini_key:
+              api.add_space_secret(space, key="GEMINI_API_KEY", value=gemini_key)
+              print("Synced GEMINI_API_KEY to the Space secrets.")
           print(f"Deployed to https://huggingface.co/spaces/{space}")
           PY
