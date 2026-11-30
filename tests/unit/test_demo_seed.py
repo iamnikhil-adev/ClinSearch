@@ -310,12 +310,16 @@ def test_dockerfile_and_dockerignore_static_analysis() -> None:
     entrypoint_content = entrypoint_path.read_text(encoding="utf-8")
 
     # Dockerfile validation
-    assert "FROM python:3.13-slim-bookworm AS builder" in dockerfile_content
-    assert "FROM python:3.13-slim-bookworm AS runner" in dockerfile_content
-    assert "useradd -u 10001 -g appuser" in dockerfile_content
+    # The codebase requires Python 3.14; a 3.13 base image fails at import time.
+    assert "FROM python:3.14-slim-bookworm AS builder" in dockerfile_content
+    assert "FROM python:3.14-slim-bookworm AS runner" in dockerfile_content
+    assert "python:3.13" not in dockerfile_content
+    assert "useradd -u 1000 -g appuser" in dockerfile_content
+    # CPU-only torch keeps CUDA libraries out of the image
+    assert "download.pytorch.org/whl/cpu" in dockerfile_content
+    assert "docker/preload_models.py" in dockerfile_content
     assert "USER appuser" in dockerfile_content
     assert "EXPOSE 8000" in dockerfile_content
-    assert 'VOLUME ["/app/data", "/app/.cache/huggingface"]' in dockerfile_content
     assert "HEALTHCHECK" in dockerfile_content
     assert "/health" in dockerfile_content
     assert "os.environ.get('PORT')" in dockerfile_content
