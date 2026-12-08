@@ -127,3 +127,83 @@ def test_hf_provider_context_limit_derived_from_model_config() -> None:
     mock_model_16k.config.max_position_embeddings = 16384
     gen_16k = HuggingFaceChatGenerator(tokenizer=MagicMock(), model=mock_model_16k)
     assert gen_16k.context_limit == 16384
+
+
+def _extractive_prompt(question: str) -> GenerationPrompt:
+    user_prompt = "\n".join(
+        [
+            "<literature_evidence>",
+            '  <item id="E1" doc_id="111">',
+            "    Statins improve long-term outcomes in atherosclerotic disease. Short.",
+            "  </item>",
+            '  <item id="E2" doc_id="222">',
+            "    Background text here. Nirmatrelvir plus ritonavir lowered the risk of "
+            "hospitalization by 89% compared with placebo.",
+            "  </item>",
+            "</literature_evidence>",
+            "",
+            "<user_question>",
+            f"  {question}",
+            "</user_question>",
+        ]
+    )
+    return GenerationPrompt(
+        system_prompt="sys",
+        user_prompt=user_prompt,
+        formatted_prompt=user_prompt,
+        template_version="v1.0.0",
+        prompt_fingerprint="fp12345678901234",
+    )
+
+
+def test_extractive_provider_answers_from_matching_evidence() -> None:
+    import json
+
+    from clinsearch.generation.mock_provider import ExtractiveMockProvider
+
+    provider = ExtractiveMockProvider()
+    assert isinstance(provider, GenerationProviderProtocol)
+    assert provider.provider_id == "mock-extractive"
+
+    output = provider.generate(
+        _extractive_prompt("Did nirmatrelvir reduce hospitalization?"), GenerationConfig()
+    )
+    payload = json.loads(output.raw_text)
+    assert payload["insufficient_evidence"] is False
+    assert payload["citations_used"] == ["E2"]
+    assert payload["claims"][0]["citations"] == ["E2"]
+    assert "89%" in payload["answer_text"]
+    assert "Background text" not in payload["answer_text"]
+
+
+def test_extractive_provider_abstains_without_overlap() -> None:
+    import json
+
+    from clinsearch.generation.mock_provider import ExtractiveMockProvider
+
+    provider = ExtractiveMockProvider()
+    output = provider.generate(
+        _extractive_prompt("What is the capital of France?"), GenerationConfig()
+    )
+    payload = json.loads(output.raw_text)
+    assert payload["insufficient_evidence"] is True
+    assert payload["claims"] == []
+    assert payload["citations_used"] == []
+
+
+def test_extractive_provider_is_fresh_per_call() -> None:
+    import json
+
+    from clinsearch.generation.mock_provider import ExtractiveMockProvider
+
+    provider = ExtractiveMockProvider()
+    first = json.loads(
+        provider.generate(_extractive_prompt("statins outcomes"), GenerationConfig()).raw_text
+    )
+    second = json.loads(
+        provider.generate(
+            _extractive_prompt("nirmatrelvir hospitalization"), GenerationConfig()
+        ).raw_text
+    )
+    assert first["citations_used"] == ["E1"]
+    assert second["citations_used"] == ["E2"]

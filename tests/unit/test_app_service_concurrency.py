@@ -99,9 +99,7 @@ def test_concurrent_lazy_initialization_once(concurrency_index_env: dict[str, An
     service._reranker._ensure_initialized = MagicMock(  # type: ignore[method-assign]
         side_effect=mock_load_cross_encoder
     )
-    service._generator._ensure_initialized = MagicMock(  # type: ignore[method-assign]
-        side_effect=mock_load_generator
-    )
+    service._generator._ensure_initialized = MagicMock(side_effect=mock_load_generator)
 
     def worker_ensure() -> None:
         service._ensure_query_encoder()

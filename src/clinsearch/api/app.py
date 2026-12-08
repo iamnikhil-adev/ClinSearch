@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -52,11 +55,12 @@ def create_app(
     Guarantees:
     - Verified index loading and chunk alignment during startup.
     - Deterministic startup failure if index is missing, corrupt, or incompatible.
-    - Zero neural weight loading during startup.
+    - Zero neural weight loading during startup, unless settings.warmup asks for a
+      background warm-up (which never blocks startup).
     - Single ClinSearchAppService attached to app.state.service.
     """
+    effective_settings = settings or get_settings()
     if service is None:
-        effective_settings = settings or get_settings()
         service = ClinSearchAppService(
             index_id=index_id,
             index_dir=index_dir,
@@ -64,7 +68,26 @@ def create_app(
             settings=effective_settings,
         )
 
+    warmup_level = effective_settings.warmup
+    warm_service = service
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if warmup_level != "none":
+            # Background thread: the server accepts requests (and /health) immediately while
+            # weights load; requests that arrive first wait on the service's load locks.
+            def _warm() -> None:
+                try:
+                    warm_service.warm_up(warmup_level)
+                    logger.info("Model warm-up complete (%s).", warmup_level)
+                except Exception:
+                    logger.exception("Model warm-up failed; models will load on first use.")
+
+            threading.Thread(target=_warm, name="clinsearch-warmup", daemon=True).start()
+        yield
+
     app = FastAPI(
+        lifespan=lifespan,
         title="ClinSearch API",
         version=__version__,
         description="Biomedical Literature Retrieval and Evidence-Grounded Generation API",

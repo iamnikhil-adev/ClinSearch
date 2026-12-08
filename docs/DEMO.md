@@ -25,7 +25,7 @@ Key areas to highlight:
 
 ## 3. Zero-Network Demo Setup
 
-ClinSearch bundles 25 real, peer-reviewed clinical trial articles on COVID-19 therapeutics (PMIDs including `35172054` for EPIC-HR Paxlovid, `34914353` for Molnupiravir MOVe-OUT, and `32445440` for Remdesivir ACTT-1) along with precomputed MedCPT hybrid index artifacts.
+ClinSearch bundles 25 real, peer-reviewed clinical trial articles on COVID-19 therapeutics (PMIDs including `35172054` for EPIC-HR Paxlovid, `36566761` for Molnupiravir PANORAMIC, and `32445440` for Remdesivir ACTT-1) along with precomputed MedCPT hybrid index artifacts.
 
 Execute the deterministic bootstrap:
 
@@ -95,7 +95,7 @@ Navigate to the **Search Literature** tab.
 ### Test Query 2: Molnupiravir Outpatient Mortality
 - **Query**: `Molnupiravir outpatient COVID-19 mortality`
 - **What to Observe**:
-  - Top result correctly identifies the MOVe-OUT trial (PMID `34914353`).
+  - Top result identifies the PANORAMIC molnupiravir trial (PMID `36566761`).
   - Shows hybrid fusion combining dense semantic matching with lexical term precision.
 
 ---

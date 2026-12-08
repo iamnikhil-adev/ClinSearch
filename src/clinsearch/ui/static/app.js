@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (statsRes.ok) {
         const stats = await statsRes.json();
-        modeText.textContent = (stats.generation_mode || 'real').toUpperCase();
+        modeText.textContent = stats.generation_mode === 'mock' ? 'FAST' : 'REAL';
         if (modeSelect) {
           modeSelect.value = stats.generation_mode || 'real';
         }
@@ -130,8 +130,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // 5. Render Citations as Interactive Badges
   function renderAnswerTextWithCitations(rawText) {
     if (!rawText) return '';
-    // Replace patterns like [E1] or [E1, E2] or machine citation references
-    return rawText.replace(/\[?(E\d+)\]?/g, (match, citationId) => {
+    // Escape model output first, then turn citation markers like [E1] or E1 into badges
+    return escapeHtml(rawText).replace(/\[?\b(E\d+)\b\]?/g, (match, citationId) => {
       return `<button type="button" class="citation-badge" data-citation="${citationId}">[${citationId}]</button>`;
     });
   }
@@ -200,21 +200,27 @@ document.addEventListener('DOMContentLoaded', () => {
     abstainCard.classList.add('hidden');
 
     const candidates = data.candidates || [];
+    const passages = data.passages || {};
     evidenceCount.textContent = candidates.length;
 
-    renderEvidenceCards(candidates.map((c, idx) => ({
-      citation_id: `E${idx + 1}`,
-      chunk_id: c.chunk_id,
-      text: c.chunk_text || c.text || '(Evidence passage unavailable)',
-      score: c.score !== undefined ? c.score.toFixed(4) : '--',
-      document_id: c.document_id || '',
-    })));
+    renderEvidenceCards(candidates.map((c, idx) => {
+      const score = c.rerank_score !== undefined ? c.rerank_score : c.fusion_score;
+      return {
+        citation_id: `E${idx + 1}`,
+        chunk_id: c.chunk_id,
+        text: passages[c.chunk_id] || '(Evidence passage unavailable)',
+        score: typeof score === 'number' ? score.toFixed(4) : undefined,
+        document_id: c.document_id || '',
+      };
+    }));
 
     // Update Provenance
     statLatency.textContent = `${Math.round(totalLatencyMs)} ms`;
     statCandidates.textContent = candidates.length;
     statIndexId.textContent = data.index_id || indexText.textContent;
-    statEngine.textContent = 'BM25 + Dense + MedCPT Rerank';
+    statEngine.textContent = data.reranker_model_id
+      ? 'BM25 + Dense + MedCPT Rerank'
+      : 'BM25 + Dense (RRF)';
   }
 
   // 8. Ask Handler (POST /api/v1/ask)
@@ -256,11 +262,11 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsWorkspace.classList.remove('hidden');
 
     // 1. Check for Abstention
-    const isAbstained = data.status === 'abstain' || data.abstention_reason || !data.answer;
+    const isAbstained = data.insufficient_evidence === true || !data.answer;
     if (isAbstained) {
       abstainCard.classList.remove('hidden');
       answerCard.classList.add('hidden');
-      abstainReason.textContent = data.abstention_reason ||
+      abstainReason.textContent = data.answer ||
         'The retrieved evidence was insufficient to formulate a verified answer.';
     } else {
       abstainCard.classList.add('hidden');
@@ -268,24 +274,42 @@ document.addEventListener('DOMContentLoaded', () => {
       answerContent.innerHTML = renderAnswerTextWithCitations(data.answer);
 
       // Render Claims Table
-      renderClaimsTable(data.claims || []);
+      renderClaimsTable(data.claims || [], data.validation_provenance || {});
     }
 
     // 2. Render Evidence Cards
-    const evidenceList = data.evidence || [];
+    const evidenceList = (data.evidence || []).map(ev => ({
+      citation_id: ev.evidence_id,
+      chunk_id: ev.chunk_id,
+      text: ev.text,
+      score: typeof ev.retrieval_score === 'number' ? ev.retrieval_score.toFixed(4) : undefined,
+      document_id: ev.document_id,
+    }));
     evidenceCount.textContent = evidenceList.length;
     renderEvidenceCards(evidenceList);
 
     // 3. Provenance & Latency
-    statLatency.textContent = data.total_latency_ms
-      ? `${Math.round(data.total_latency_ms)} ms`
+    const serverLatency = (data.stage_latencies_ms || {}).total_latency_ms;
+    statLatency.textContent = serverLatency
+      ? `${Math.round(serverLatency)} ms`
       : `${Math.round(totalLatencyMs)} ms`;
     statCandidates.textContent = evidenceList.length;
-    statIndexId.textContent = data.index_id || indexText.textContent;
-    statEngine.textContent = modeSelect.value === 'mock' ? 'Mock Generator' : 'HuggingFace Qwen 2.5';
+    statIndexId.textContent = (data.evidence && data.evidence[0] && data.evidence[0].index_id)
+      || indexText.textContent;
+    const provider = (data.generation_provenance || {}).provider || '';
+    const modelId = (data.generation_provenance || {}).model_id || '';
+    if (provider.startsWith('mock')) {
+      statEngine.textContent = 'Offline extractive (no LLM)';
+    } else if (provider === 'gemini') {
+      statEngine.textContent = `Google ${modelId || 'Gemini'}`;
+    } else {
+      statEngine.textContent = 'HuggingFace Qwen 2.5';
+    }
   }
 
-  function renderClaimsTable(claims) {
+  function renderClaimsTable(claims, validation) {
+    const invalid = new Set(validation.invalid_citations || []);
+    const uncited = new Set(validation.uncited_claims || []);
     claimsTableBody.innerHTML = '';
     if (!claims || claims.length === 0) {
       const emptyRow = document.createElement('tr');
@@ -296,13 +320,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     claims.forEach(c => {
       const row = document.createElement('tr');
-      const citations = (c.evidence_ids || [])
-        .map(eid => `<button type="button" class="citation-badge" data-citation="${eid}">[${eid}]</button>`)
+      const claimCitations = c.citations || [];
+      const citations = claimCitations
+        .map(eid => `<button type="button" class="citation-badge" data-citation="${escapeHtml(eid)}">[${escapeHtml(eid)}]</button>`)
         .join(' ');
 
-      const statusBadge = c.status === 'supported'
+      const isSupported = claimCitations.length > 0 &&
+        !uncited.has(c.claim_id) &&
+        claimCitations.every(eid => !invalid.has(eid));
+      const statusBadge = isSupported
         ? '<span class="pill pill-success">Supported</span>'
-        : `<span class="pill">${c.status || 'Verified'}</span>`;
+        : '<span class="pill">Unverified</span>';
 
       row.innerHTML = `
         <td>${escapeHtml(c.text || c.statement || '')}</td>
@@ -327,12 +355,20 @@ document.addEventListener('DOMContentLoaded', () => {
       card.id = `evidence-${citationId}`;
 
       const scoreText = ev.score !== undefined ? `Score: ${ev.score}` : '';
-      const docText = ev.document_id ? `Doc: ${ev.document_id}` : '';
-      const chunkText = ev.chunk_id ? `Chunk: ${ev.chunk_id}` : '';
+      // document_id looks like "clinsearch:pmid:35172054"; show a short PubMed link instead
+      // of the full id, and only the passage suffix of the long chunk id (full id on hover).
+      const pmidMatch = /pmid:(\d+)/i.exec(ev.document_id || '');
+      const docText = pmidMatch
+        ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${pmidMatch[1]}/" target="_blank" rel="noopener noreferrer">PMID ${pmidMatch[1]}</a>`
+        : escapeHtml(ev.document_id || '');
+      const chunkSuffix = (ev.chunk_id || '').split('__').pop();
+      const chunkText = ev.chunk_id
+        ? `<span title="${escapeHtml(ev.chunk_id)}">Passage ${escapeHtml(chunkSuffix)}</span>`
+        : '';
 
       card.innerHTML = `
         <div class="evidence-header">
-          <span class="evidence-badge">[${citationId}]</span>
+          <span class="evidence-badge">[${escapeHtml(citationId)}]</span>
           <span class="evidence-score">${scoreText}</span>
         </div>
         <div class="evidence-meta">

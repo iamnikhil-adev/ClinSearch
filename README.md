@@ -111,7 +111,14 @@ uv run clinsearch serve --host 127.0.0.1 --port 8000
 Open [**http://127.0.0.1:8000**](http://127.0.0.1:8000) in your browser.
 
 > [!NOTE]
-> The demo seed is completely offline. For answer generation (`clinsearch ask`), you can select `--mode mock` for instantaneous offline deterministic responses, or `--mode real` to run neural inference with `Qwen2.5-1.5B-Instruct`.
+> The demo seed is completely offline. For answer generation (`clinsearch ask`), you can select `--mode mock` for instant offline extractive answers built from the retrieved evidence (no LLM), or `--mode real` to run neural inference with `Qwen2.5-1.5B-Instruct`.
+
+
+### Docker & Hosting
+```bash
+docker build -t clinsearch . && docker run --rm -p 8000:8000 clinsearch
+```
+See [docs/DEPLOY.md](docs/DEPLOY.md) for automatic deploys to a free Hugging Face Space.
 
 ---
 
