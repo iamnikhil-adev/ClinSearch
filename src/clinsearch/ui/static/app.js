@@ -97,9 +97,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  async function readBody(res) {
+    try {
+      return await res.json();
+    } catch (e) {
+      return { detail: 'The server returned an unexpected response (HTTP ' + res.status + '). Please try again in a moment.' };
+    }
+  }
+
+  function formatDetail(detail) {
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      return detail.map(function (d) {
+        var field = d && d.loc ? d.loc.filter(function (x) { return x !== 'body'; }).join('.') : '';
+        return (field ? field + ': ' : '') + ((d && d.msg) || JSON.stringify(d));
+      }).join('; ');
+    }
+    return JSON.stringify(detail);
+  }
+
   function showError(title, detail) {
     errorTitle.textContent = title;
-    errorDetail.textContent = typeof detail === 'string' ? detail : JSON.stringify(detail);
+    errorDetail.textContent = formatDetail(detail);
     errorBanner.classList.remove('hidden');
     resultsWorkspace.classList.add('hidden');
   }
@@ -180,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ query: query, top_k: topK }),
       });
 
-      const data = await res.json();
+      const data = await readBody(res);
       if (!res.ok) {
         showError(data.error_type || 'Search Error', data.detail || 'Search failed.');
         return;
@@ -244,7 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ question: question, top_k: topK, mode: mode }),
       });
 
-      const data = await res.json();
+      const data = await readBody(res);
       if (!res.ok) {
         showError(data.error_type || 'QA Error', data.detail || 'Question answering failed.');
         return;
