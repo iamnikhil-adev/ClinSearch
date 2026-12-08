@@ -327,6 +327,28 @@ class TestClinSearchAppService:
         assert isinstance(response, RagResponse)
         assert app.get_stats().models_loaded["generator"] is True
 
+    @pytest.mark.parametrize(("level", "expect_generator"), [("retrieval", False), ("all", True)])
+    def test_warm_up_loads_requested_models(self, test_index_environment, level, expect_generator):
+        """warm_up eagerly loads retrieval models, and the generator only for 'all'."""
+        env = test_index_environment
+        mock_reranker = _make_mock_reranker()
+        mock_generator = MagicMock(spec=HuggingFaceChatGenerator)
+        mock_generator._initialized = False
+
+        app = ClinSearchAppService(
+            index_id=env["index_id"],
+            index_dir=env["index_dir"],
+            settings=env["settings"],
+            embedder=MockOfflineEmbedder(config_fingerprint=env["embed_config"].fingerprint),  # type: ignore[arg-type]
+            embedding_config=env["embed_config"],
+            reranker=mock_reranker,
+            generator=mock_generator,
+        )
+        app.warm_up(level)
+
+        mock_reranker._ensure_initialized.assert_called_once()
+        assert mock_generator._ensure_initialized.called is expect_generator
+
     def test_mode_precedence(self, test_index_environment):
         """Verify mode precedence: per-call -> constructor -> settings."""
         env = test_index_environment

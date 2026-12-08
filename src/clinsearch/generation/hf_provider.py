@@ -27,14 +27,16 @@ class HuggingFaceChatGenerator:
         model_id: str = DEFAULT_QWEN_MODEL_ID,
         model_revision: str = DEFAULT_QWEN_REVISION,
         device: str = "cpu",
-        torch_dtype: str = "bfloat16",
+        torch_dtype: str | None = None,
         tokenizer: Any = None,
         model: Any = None,
     ) -> None:
         self._model_id = model_id
         self._model_revision = model_revision
         self._device = device
-        self._torch_dtype = torch_dtype
+        # bfloat16 halves memory on GPUs, but most CPUs lack native bfloat16 kernels and run it
+        # several times slower than float32, so default to float32 on CPU.
+        self._torch_dtype = torch_dtype or ("float32" if device == "cpu" else "bfloat16")
         self._tokenizer = tokenizer
         self._model = model
         self._initialized = tokenizer is not None and model is not None
@@ -61,7 +63,7 @@ class HuggingFaceChatGenerator:
             self._model = AutoModelForCausalLM.from_pretrained(
                 self._model_id,
                 revision=self._model_revision,
-                torch_dtype=dtype,
+                dtype=dtype,
             )
             self._model.to(self._device)
             self._model.eval()

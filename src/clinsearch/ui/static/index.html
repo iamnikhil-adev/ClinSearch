@@ -74,9 +74,9 @@
           <div class="examples-container">
             <span class="examples-label">Example queries:</span>
             <div class="chips-list">
-              <button type="button" class="chip" data-query="What are the clinical presentations of anti-NMDA receptor encephalitis?">Anti-NMDA Encephalitis</button>
-              <button type="button" class="chip" data-query="What is the therapeutic mechanism of metformin in cardiovascular outcomes?">Metformin Mechanisms</button>
-              <button type="button" class="chip" data-query="First-line pharmacotherapy for pulmonary arterial hypertension">PAH Therapies</button>
+              <button type="button" class="chip" data-query="What was the efficacy of nirmatrelvir plus ritonavir in the EPIC-HR trial?">Paxlovid EPIC-HR</button>
+              <button type="button" class="chip" data-query="Does molnupiravir reduce hospitalization or death in outpatients with COVID-19?">Molnupiravir outcomes</button>
+              <button type="button" class="chip" data-query="Did remdesivir shorten time to recovery in hospitalized COVID-19 patients?">Remdesivir recovery</button>
             </div>
           </div>
 
@@ -95,8 +95,8 @@
               <div class="option-group">
                 <label for="mode-select">Execution Mode:</label>
                 <select id="mode-select" name="mode">
-                  <option value="real">Real (Neural)</option>
-                  <option value="mock">Mock (Offline)</option>
+                  <option value="real">Real (LLM answer)</option>
+                  <option value="mock">Fast (extractive, no LLM)</option>
                 </select>
               </div>
             </div>

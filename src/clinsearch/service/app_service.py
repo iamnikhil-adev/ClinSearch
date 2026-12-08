@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import torch
 
@@ -17,8 +17,9 @@ from clinsearch.data.embeddings.service import EmbeddingService
 from clinsearch.data.indexing.exceptions import IncompatibleIndexError
 from clinsearch.data.indexing.persistence import IndexRepository
 from clinsearch.data.indexing.service import HybridIndexService
+from clinsearch.generation.gemini_provider import GeminiGenerationProvider
 from clinsearch.generation.hf_provider import HuggingFaceChatGenerator
-from clinsearch.generation.mock_provider import MockGenerationProvider
+from clinsearch.generation.mock_provider import ExtractiveMockProvider
 from clinsearch.generation.models import RagResponse
 from clinsearch.generation.pipeline import RagPipeline
 from clinsearch.generation.protocols import GenerationProviderProtocol
@@ -27,6 +28,7 @@ from clinsearch.reranking.models import RerankerConfig
 from clinsearch.retrieval.models import RetrievalResult
 from clinsearch.retrieval.pipeline import RetrievalPipeline
 from clinsearch.retrieval.protocols import ChunkResolverProtocol
+from clinsearch.retrieval.synonyms import expand_query
 from clinsearch.service.models import ApplicationStats
 
 
@@ -59,7 +61,7 @@ class ClinSearchAppService:
         embedder: MedCPTEmbedder | None = None,
         embedding_config: EmbeddingConfig | None = None,
         reranker: MedCPTReranker | None = None,
-        generator: HuggingFaceChatGenerator | None = None,
+        generator: GenerationProviderProtocol | None = None,
     ) -> None:
         self._settings = settings or get_settings()
         self._index_dir = Path(index_dir) if index_dir is not None else self._settings.index_dir
@@ -106,9 +108,18 @@ class ClinSearchAppService:
         self._reranker = reranker or MedCPTReranker(
             config=RerankerConfig(device=self._resolved_device)
         )
-        self._generator = generator or HuggingFaceChatGenerator(
-            device=self._resolved_device,
-        )
+        # Any: the generator is either the local HF model or a hosted API provider; lazy-load
+        # hooks are probed with hasattr rather than declared on the protocol.
+        self._generator: Any
+        if generator is not None:
+            self._generator = generator
+        elif self._settings.gemini_api_key is not None:
+            self._generator = GeminiGenerationProvider(
+                api_key=self._settings.gemini_api_key.get_secret_value(),
+                model=self._settings.gemini_model,
+            )
+        else:
+            self._generator = HuggingFaceChatGenerator(device=self._resolved_device)
 
         # 4. Wire RetrievalPipeline
         self._retrieval_pipeline = RetrievalPipeline(
@@ -192,6 +203,17 @@ class ClinSearchAppService:
                 ):
                     self._generator._ensure_initialized()
 
+    def warm_up(self, level: Literal["retrieval", "all"] = "retrieval") -> None:
+        """Eagerly load model weights ahead of the first request.
+
+        'retrieval' loads the query encoder and cross-encoder used by every search and answer;
+        'all' also loads the real-mode generator. Safe to call concurrently with requests.
+        """
+        self._ensure_query_encoder()
+        self._ensure_cross_encoder()
+        if level == "all":
+            self._ensure_generator(self._generator)
+
     def search(
         self,
         query_text: str,
@@ -211,8 +233,10 @@ class ClinSearchAppService:
         qid = query_id or f"q_{uuid.uuid4().hex[:12]}"
         self._ensure_query_encoder()
         self._ensure_cross_encoder()
-        query_embedding = self._embedding_service.embed_query(query_text)
-        return self._retrieval_pipeline.retrieve(
+        # Brand names are expanded to generic names for retrieval (see retrieval.synonyms);
+        # the result reports the query exactly as the user typed it.
+        query_embedding = self._embedding_service.embed_query(expand_query(query_text))
+        result = self._retrieval_pipeline.retrieve(
             query_id=qid,
             query=query_embedding,
             dense_index=self._dense_index,
@@ -220,6 +244,7 @@ class ClinSearchAppService:
             manifest=self._manifest,
             top_k=top_k,
         )
+        return result.model_copy(update={"query_text": query_text})
 
     def ask(
         self,
@@ -244,7 +269,7 @@ class ClinSearchAppService:
 
         # Select generation provider based on effective mode
         provider: GenerationProviderProtocol = (
-            MockGenerationProvider() if effective_mode == "mock" else self._generator
+            ExtractiveMockProvider() if effective_mode == "mock" else self._generator
         )
 
         self._ensure_query_encoder()
@@ -257,8 +282,10 @@ class ClinSearchAppService:
             provider=provider,
         )
 
-        query_embedding = self._embedding_service.embed_query(question)
-        return rag_pipeline.generate_answer(
+        # Retrieval and generation see brand names expanded to generic names; the response
+        # reports the question exactly as the user asked it.
+        query_embedding = self._embedding_service.embed_query(expand_query(question))
+        response = rag_pipeline.generate_answer(
             query_id=qid,
             query=query_embedding,
             dense_index=self._dense_index,
@@ -266,6 +293,7 @@ class ClinSearchAppService:
             manifest=self._manifest,
             top_k=top_k,
         )
+        return response.model_copy(update={"question": question})
 
     def get_stats(self) -> ApplicationStats:
         """Return runtime observability statistics without loading neural weights."""
