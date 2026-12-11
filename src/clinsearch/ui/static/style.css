@@ -1,6 +1,6 @@
 /* ==========================================================================
    ClinSearch design system: "Fluorescence"
-   Colours from fluorescence microscopy channels: CFP cyan carries the
+   Colours inspired by fluorescence microscopy channels: cyan carries the
    actions, GFP green marks evidence, mCherry red marks citations. Dark mode
    is the dark field; light mode is brightfield. IBM Plex Sans, Serif and Mono
    (Mono for scores and readouts). Score meters use a universal-indicator
@@ -41,14 +41,14 @@
   --white: #ffffff;
 
   /* Semantic tokens: light (default) */
-  --bg: #f4f6fa;
-  --bg-raised: #ffffff;
-  --bg-sunken: #e9edf4;
+  --bg: #f4eddd;
+  --bg-raised: #fcf8ee;
+  --bg-sunken: #ebe3cf;
   --text: #0e1424;
   --text-muted: #3c465d;
   --text-dim: #5b6579;
-  --border: #dde2ec;
-  --border-strong: #c5ccda;
+  --border: #e0d7c1;
+  --border-strong: #cdc2a8;
   --primary: #0b5d7b;
   --primary-hover: #084a62;
   --on-primary: #ffffff;
@@ -67,22 +67,21 @@
   --error: var(--red-700);
   --error-soft: rgba(176, 36, 61, 0.08);
   --error-border: rgba(176, 36, 61, 0.28);
-  --shadow-color: 160deg 25% 20%;
+  --shadow-color: 35deg 30% 20%;
   --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06);
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 12px 32px -16px hsl(var(--shadow-color) / 0.22);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 28px 60px -28px hsl(var(--shadow-color) / 0.35);
-  --helix-a: #0b5d7b;
+  --helix-a: #c9480f;
   --helix-b: #0f9a52;
   --helix-weight: 1.7;
   --score-strip: linear-gradient(90deg, #e0352b, #f08a24, #e2b714, #4cae4f, #1f8fb3, #3a4fb8);
   --helix-strength: 1.35;
-  --skeleton: #e4e8f0;
-  --skeleton-shine: #f4f6fa;
+  --skeleton: #e9e0cc;
+  --skeleton-shine: #f4eddd;
   --selection: rgba(11, 93, 123, 0.16);
-  --scrim: rgba(244, 246, 250, 0.82);
+  --scrim: rgba(244, 237, 221, 0.82);
   --sheen: rgba(255, 255, 255, 0.28);
   --kbd-bg: rgba(255, 255, 255, 0.18);
-  --mask: #000;
 
   /* Brand mark */
   --mark-bg: #0b5d7b;
@@ -149,7 +148,7 @@
   --shadow-color: 160deg 60% 2%;
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.3), 0 16px 40px -18px hsl(var(--shadow-color) / 0.7);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.3), 0 30px 70px -30px hsl(var(--shadow-color) / 0.9);
-  --helix-a: #38c4ec;
+  --helix-a: #ff9a5c;
   --helix-b: #3ddc84;
   --helix-weight: 1;
   --helix-strength: 1;
@@ -266,8 +265,8 @@ textarea {
   top: 0;
   z-index: 50;
   background: var(--scrim);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -484,8 +483,7 @@ textarea {
   pointer-events: none;
   opacity: calc(1 - var(--hero-progress, 0) * 0.9);
   transform: translateY(calc(var(--hero-progress, 0) * 90px));
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+  will-change: transform, opacity;
 }
 
 /* While an answer loads, the hero helix has flown into the loading panel. */
@@ -500,8 +498,6 @@ textarea {
   pointer-events: none;
   transform-origin: 0 0;
   will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 .loader-stage.is-arriving .loader-canvas {

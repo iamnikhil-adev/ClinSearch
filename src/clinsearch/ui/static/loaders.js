@@ -32,6 +32,7 @@
   function palette() {
     return {
       primary: rgb(css('--primary', '#0b5d7b')),
+      helix: rgb(css('--helix-a', '#c9480f')),
       green: rgb(css('--helix-b', '#0f9a52')),
       red: rgb(css('--accent', '#c8223f')),
       text: rgb(css('--text', '#0e1424')),
@@ -78,7 +79,7 @@
         const order = front ? [['b', -1], ['a', 1]] : [['a', 1], ['b', -1]];
         order.forEach(function (o) {
           const z = o[1] * s1.za;
-          ctx.strokeStyle = col(o[0] === 'a' ? p.primary : p.green, (0.35 + 0.55 * (z + 1) / 2) * fade * p.strength);
+          ctx.strokeStyle = col(o[0] === 'a' ? p.helix : p.green, (0.35 + 0.55 * (z + 1) / 2) * fade * p.strength);
           ctx.lineWidth = (1.4 + 1.6 * (z + 1) / 2) * p.weight;
           ctx.beginPath();
           ctx.moveTo(s0.x, s0[o[0]]);
@@ -86,7 +87,7 @@
           ctx.stroke();
         });
         if (i % 4 === 0) {
-          ctx.strokeStyle = col(i % 8 === 0 ? p.primary : p.green, 0.28 * fade * p.strength);
+          ctx.strokeStyle = col(i % 8 === 0 ? p.helix : p.green, 0.28 * fade * p.strength);
           ctx.lineWidth = 1.2 * p.weight;
           ctx.beginPath();
           ctx.moveTo(s1.x, s1.a);
@@ -98,7 +99,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Blood flow: red cells tumble through a vessel, surging with each beat.
+  // 2. Blood flow: red cells tumble through a vessel, drifting at a steady speed.
   // ---------------------------------------------------------------------------
   const flowCells = (function () {
     const r = rng(7);
@@ -109,15 +110,8 @@
     return list;
   })();
 
-  function beat(t) {
-    // integral of a pulsed speed: steady drift plus a surge per heartbeat
-    const bpm = 1.15;
-    const phase = t * bpm;
-    const whole = Math.floor(phase);
-    const frac = phase - whole;
-    const surge = function (f) { return f < 0.35 ? (f / 0.35) - Math.sin((f / 0.35) * TAU) / TAU : 1; };
-    return t * 0.06 + (whole + surge(frac)) * 0.1;
-  }
+  // Cells drift at one constant speed so the flow never speeds up or slows down.
+  const FLOW_SPEED = 0.175;
 
   function vesselY(u, w, h, t) {
     return h / 2 + Math.sin(u * 4.4 + 0.6) * h * 0.14;
@@ -125,7 +119,7 @@
 
   function bloodflow(ctx, w, h, t, p) {
     const radius = h * 0.26;
-    const pulse = 1 + 0.04 * Math.max(0, Math.sin(t * 1.15 * TAU)) ** 6;
+    const pulse = 1;
     // vessel walls
     ['top', 'bottom'].forEach(function (side) {
       ctx.beginPath();
@@ -145,7 +139,7 @@
     ctx.fillStyle = col(p.red, 0.05);
     ctx.fill();
 
-    const travel = beat(t);
+    const travel = t * FLOW_SPEED;
     flowCells.forEach(function (c) {
       // cells in the middle of the vessel move faster (laminar flow)
       const laneSpeed = 1.25 - 0.55 * c.lane * c.lane;
