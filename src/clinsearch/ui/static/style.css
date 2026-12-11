@@ -82,7 +82,6 @@
   --scrim: rgba(244, 237, 221, 0.82);
   --sheen: rgba(255, 255, 255, 0.28);
   --kbd-bg: rgba(255, 255, 255, 0.18);
-  --mask: #000;
 
   /* Brand mark */
   --mark-bg: #0b5d7b;
@@ -266,8 +265,8 @@ textarea {
   top: 0;
   z-index: 50;
   background: var(--scrim);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -484,8 +483,7 @@ textarea {
   pointer-events: none;
   opacity: calc(1 - var(--hero-progress, 0) * 0.9);
   transform: translateY(calc(var(--hero-progress, 0) * 90px));
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+  will-change: transform, opacity;
 }
 
 /* While an answer loads, the hero helix has flown into the loading panel. */
@@ -500,8 +498,6 @@ textarea {
   pointer-events: none;
   transform-origin: 0 0;
   will-change: transform, opacity;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 .loader-stage.is-arriving .loader-canvas {
