@@ -69,6 +69,18 @@ document.addEventListener('DOMContentLoaded', () => {
     effects.observeReveal(document.querySelectorAll('.how-step, .how-title, .how-lede'));
   }
 
+  // The "How an answer is built" track is drawn as a blood vessel that fills
+  // with flowing cells as the section scrolls into view.
+  let vessel = null;
+  const howSection = document.getElementById('how-it-works');
+  const vesselCanvas = document.getElementById('how-vessel');
+  if (window.ClinLoaders && howSection && vesselCanvas) {
+    vesselCanvas.parentElement.classList.add('has-vessel');
+    vessel = window.ClinLoaders.mount(vesselCanvas, 'flow', function () {
+      return parseFloat(howSection.style.getPropertyValue('--progress')) || 0;
+    });
+  }
+
   // Theme toggle (the initial theme is applied inline in index.html before paint)
   function syncThemeButton() {
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -85,6 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     syncThemeButton();
     if (helix) helix.refresh();
+    if (vessel) vessel.refresh();
   });
 
   // Keyboard shortcut label matches the platform

@@ -71,6 +71,7 @@ def test_serve_loading_animations(test_index_environment: dict[str, Any]) -> Non
     page = client.get("/")
     assert 'id="loader-canvas"' in page.text
     assert "/static/loaders.js" in page.text
+    assert 'id="how-vessel"' in page.text
 
     js_res = client.get("/static/loaders.js")
     assert js_res.status_code == 200

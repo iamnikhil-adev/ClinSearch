@@ -542,7 +542,74 @@
     };
   }
 
+  // Ambient: run one loader as a page decoration while it is on screen.
+  // `progress()` (0..1) reveals it left to right at full strength; the rest
+  // is drawn faintly, so the section fills in as the reader scrolls.
+  function mount(canvas, name, progress) {
+    if (!canvas || !canvas.getContext || !LOADERS[name]) return null;
+    const ctx = canvas.getContext('2d');
+    let raf = 0;
+    let visible = false;
+    let w = 0;
+    let h = 0;
+    let pal = palette();
+    const t0 = performance.now();
+
+    function size() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw(now) {
+      raf = 0;
+      if (!w) size();
+      const t = reduceMotion.matches ? 1.3 : (now - t0) / 1000;
+      const p = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, progress ? progress() : 1));
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      LOADERS[name].draw(ctx, w, h, t, pal);
+      ctx.restore();
+      if (p > 0) {
+        // soft leading edge so the filled part does not end in a hard cut
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, w * p, h);
+        ctx.clip();
+        ctx.clearRect(0, 0, w * p, h);
+        LOADERS[name].draw(ctx, w, h, t, pal);
+        ctx.restore();
+      }
+      if (visible && !reduceMotion.matches && !document.hidden) raf = requestAnimationFrame(draw);
+    }
+
+    function wake() { if (!raf) raf = requestAnimationFrame(draw); }
+
+    window.addEventListener('resize', function () { size(); wake(); });
+    document.addEventListener('visibilitychange', wake);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        visible = entries.some(function (e) { return e.isIntersecting; });
+        if (visible) wake();
+      }).observe(canvas);
+    } else {
+      visible = true;
+    }
+    size();
+    wake();
+    return {
+      refresh: function () { pal = palette(); wake(); },
+      update: wake,
+    };
+  }
+
   window.ClinLoaders = {
+    mount: mount,
     list: Object.keys(LOADERS).map(function (k) { return { id: k, label: LOADERS[k].label }; }),
     current: current,
     create: create,
