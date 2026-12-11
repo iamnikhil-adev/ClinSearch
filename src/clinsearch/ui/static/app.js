@@ -87,6 +87,36 @@ document.addEventListener('DOMContentLoaded', () => {
     if (helix) helix.refresh();
   });
 
+  // Theme pitch preview (temporary until a palette is chosen)
+  const paletteButtons = document.querySelectorAll('.palette-option');
+  function syncPaletteButtons() {
+    const current = document.documentElement.getAttribute('data-palette') || 'scrubs';
+    paletteButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.palette === current)));
+  }
+  syncPaletteButtons();
+  paletteButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const palette = btn.dataset.palette;
+      if (palette === 'scrubs') document.documentElement.removeAttribute('data-palette');
+      else document.documentElement.setAttribute('data-palette', palette);
+      try {
+        localStorage.setItem('clinsearch-palette', palette);
+      } catch (e) {
+        console.warn('Could not save palette preference:', e);
+      }
+      syncPaletteButtons();
+      if (helix) helix.refresh();
+    });
+  });
+
+  // Each source gets a hue on a red-to-blue scale; themes that colour sources use it.
+  let citeTotal = 1;
+  function citeHue(citationId) {
+    const n = parseInt(String(citationId).replace(/\D/g, ''), 10) || 1;
+    const span = Math.max(1, citeTotal - 1);
+    return Math.round((Math.min(n - 1, span) / span) * 230);
+  }
+
   // Keyboard shortcut label matches the platform
   if (/Mac|iPhone|iPad/.test(navigator.platform || '')) {
     askShortcut.textContent = '⌘ ↵';
@@ -303,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!rawText) return '';
     // Escape model output first, then turn citation markers like [E1] or E1 into badges
     return escapeHtml(rawText).replace(/\[?\b(E\d+)\b\]?/g, (match, citationId) => {
-      return `<button type="button" class="citation-badge" data-citation="${citationId}" aria-label="Show source ${citationId}">${citationId}</button>`;
+      return `<button type="button" class="citation-badge" data-citation="${citationId}" style="--cite-h:${citeHue(citationId)}" aria-label="Show source ${citationId}">${citationId}</button>`;
     });
   }
 
@@ -396,6 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const candidates = data.candidates || [];
     const passages = data.passages || {};
+    citeTotal = Math.max(1, candidates.length);
     evidenceCount.textContent = candidates.length;
 
     renderEvidenceCards(candidates.map((c, idx) => {
@@ -462,6 +493,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderAskResults(data, totalLatencyMs) {
+    citeTotal = Math.max(1, (data.evidence || []).length);
     // 1. Check for Abstention
     const isAbstained = data.insufficient_evidence === true || !data.answer;
     if (isAbstained) {
@@ -528,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
       row.style.setProperty('--i', String(i));
       const claimCitations = c.citations || [];
       const citations = claimCitations
-        .map(eid => `<button type="button" class="citation-badge" data-citation="${escapeHtml(eid)}" aria-label="Show source ${escapeHtml(eid)}">${escapeHtml(eid)}</button>`)
+        .map(eid => `<button type="button" class="citation-badge" data-citation="${escapeHtml(eid)}" style="--cite-h:${citeHue(eid)}" aria-label="Show source ${escapeHtml(eid)}">${escapeHtml(eid)}</button>`)
         .join(' ');
 
       const isSupported = claimCitations.length > 0 &&
@@ -566,6 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.id = `evidence-${citationId}`;
       card.dataset.citation = citationId;
       card.style.setProperty('--i', String(idx));
+      card.style.setProperty('--cite-h', String(citeHue(citationId)));
 
       let scoreHtml = '';
       if (typeof ev.score === 'number') {

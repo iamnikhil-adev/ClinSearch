@@ -1,0 +1,475 @@
+/* ==========================================================================
+   ClinSearch theme pitches.
+   Four original directions, layered over the base tokens in style.css.
+   Switch with ?palette=notebook|fluoro|riso|litmus (or the swatches in the
+   status menu). Once one is chosen, its block moves into style.css and this
+   file is deleted.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Lab Notebook: graph paper, fountain-pen blue ink, a red margin rule.
+      Dark mode is the same notebook as a blueprint.
+   -------------------------------------------------------------------------- */
+[data-palette='notebook'] {
+  --bg: #f6f8fb;
+  --bg-raised: #ffffff;
+  --bg-sunken: #eceff5;
+  --text: #141c2e;
+  --text-muted: #3e4a63;
+  --text-dim: #5a6680;
+  --border: #dde3ee;
+  --border-strong: #c3ccdb;
+  --primary: #1f43b8;
+  --primary-hover: #17359a;
+  --on-primary: #ffffff;
+  --accent: #b3232a;
+  --highlight: #fde3e2;
+  --on-highlight: #8f1a20;
+  --accent-soft: rgba(192, 38, 45, 0.09);
+  --accent-ring: rgba(192, 38, 45, 0.45);
+  --primary-soft: rgba(31, 67, 184, 0.08);
+  --primary-ring: rgba(31, 67, 184, 0.32);
+  --success: #1f7a4a;
+  --success-soft: rgba(31, 122, 74, 0.1);
+  --helix-a: #1f43b8;
+  --helix-b: #c0262d;
+  --skeleton: #e6eaf2;
+  --skeleton-shine: #f6f8fb;
+  --selection: rgba(31, 67, 184, 0.16);
+  --scrim: rgba(246, 248, 251, 0.82);
+  --mark-bg: #1f43b8;
+  --mark-line: #ffffff;
+  --mark-dot: #ff8a8a;
+  --grid-line: rgba(31, 67, 184, 0.07);
+  --margin-line: rgba(192, 38, 45, 0.35);
+}
+
+[data-palette='notebook'][data-theme='dark'] {
+  --bg: #0b1730;
+  --bg-raised: #10203f;
+  --bg-sunken: #152a50;
+  --text: #e8eefc;
+  --text-muted: #b2c0de;
+  --text-dim: #8395bb;
+  --border: #1f3561;
+  --border-strong: #2c477c;
+  --primary: #a9c1ff;
+  --primary-hover: #c9d8ff;
+  --on-primary: #0b1730;
+  --accent: #ff9b9b;
+  --highlight: rgba(255, 155, 155, 0.2);
+  --on-highlight: #ffd9d9;
+  --accent-soft: rgba(255, 155, 155, 0.12);
+  --accent-ring: rgba(255, 155, 155, 0.45);
+  --primary-soft: rgba(169, 193, 255, 0.1);
+  --primary-ring: rgba(169, 193, 255, 0.4);
+  --success: #8fe0b0;
+  --success-soft: rgba(143, 224, 176, 0.12);
+  --helix-a: #a9c1ff;
+  --helix-b: #ff9b9b;
+  --skeleton: #16294d;
+  --skeleton-shine: #1d335e;
+  --selection: rgba(169, 193, 255, 0.25);
+  --scrim: rgba(11, 23, 48, 0.82);
+  --mark-bg: #a9c1ff;
+  --mark-line: #0b1730;
+  --grid-line: rgba(169, 193, 255, 0.06);
+  --margin-line: rgba(255, 155, 155, 0.28);
+}
+
+[data-palette='notebook'] body {
+  background-image:
+    linear-gradient(90deg, transparent 47px, var(--margin-line) 47px, var(--margin-line) 48.5px, transparent 48.5px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
+/* Citations look circled in red pen. */
+[data-palette='notebook'] .citation-badge {
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+[data-palette='notebook'] .citation-badge:hover,
+[data-palette='notebook'] .citation-badge.is-linked {
+  background: var(--accent);
+  color: var(--bg-raised);
+}
+
+[data-palette='notebook'] .evidence-badge {
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+/* --------------------------------------------------------------------------
+   2. Fluorescence: the colours of microscopy channels. DAPI blue for actions,
+      GFP green for evidence, mCherry red for citations, on a dark field.
+      Light mode is brightfield. IBM Plex throughout, Plex Mono for readouts.
+   -------------------------------------------------------------------------- */
+[data-palette='fluoro'] {
+  --bg: #f4f6fa;
+  --bg-raised: #ffffff;
+  --bg-sunken: #e9edf4;
+  --text: #0e1424;
+  --text-muted: #3c465d;
+  --text-dim: #5b6579;
+  --border: #dde2ec;
+  --border-strong: #c5ccda;
+  --primary: #2747d6;
+  --primary-hover: #1d38b0;
+  --on-primary: #ffffff;
+  --accent: #c8223f;
+  --highlight: #0f8a4a;
+  --on-highlight: #ffffff;
+  --accent-soft: rgba(200, 34, 63, 0.09);
+  --accent-ring: rgba(200, 34, 63, 0.42);
+  --primary-soft: rgba(39, 71, 214, 0.08);
+  --primary-ring: rgba(39, 71, 214, 0.32);
+  --success: #0f8a4a;
+  --success-soft: rgba(15, 138, 74, 0.1);
+  --helix-a: #2747d6;
+  --helix-b: #0f9a52;
+  --skeleton: #e4e8f0;
+  --skeleton-shine: #f4f6fa;
+  --selection: rgba(39, 71, 214, 0.16);
+  --scrim: rgba(244, 246, 250, 0.82);
+  --mark-bg: #2747d6;
+  --mark-line: #ffffff;
+  --mark-dot: #3ddc84;
+  --glow: 0 0 0 transparent;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-reading: 'IBM Plex Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+[data-palette='fluoro'][data-theme='dark'] {
+  --bg: #05070d;
+  --bg-raised: #0b0f1a;
+  --bg-sunken: #111727;
+  --text: #e9edf7;
+  --text-muted: #a9b3c9;
+  --text-dim: #7c879f;
+  --border: #1a2236;
+  --border-strong: #27324d;
+  --primary: #6f8bff;
+  --primary-hover: #93a8ff;
+  --on-primary: #05070d;
+  --accent: #ff5c7a;
+  --highlight: #3ddc84;
+  --on-highlight: #04170c;
+  --accent-soft: rgba(255, 92, 122, 0.12);
+  --accent-ring: rgba(255, 92, 122, 0.5);
+  --primary-soft: rgba(111, 139, 255, 0.12);
+  --primary-ring: rgba(111, 139, 255, 0.45);
+  --success: #3ddc84;
+  --success-soft: rgba(61, 220, 132, 0.12);
+  --helix-a: #6f8bff;
+  --helix-b: #3ddc84;
+  --skeleton: #121a2c;
+  --skeleton-shine: #1a2440;
+  --selection: rgba(111, 139, 255, 0.3);
+  --scrim: rgba(5, 7, 13, 0.82);
+  --mark-bg: #6f8bff;
+  --mark-line: #05070d;
+  --glow: 0 0 18px;
+}
+
+[data-palette='fluoro'] .hero-title {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+[data-palette='fluoro'] .panel-header h2,
+[data-palette='fluoro'] .evidence-rail-header h2,
+[data-palette='fluoro'] .how-title,
+[data-palette='fluoro'] .brand-name {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+[data-palette='fluoro'] .stat-value,
+[data-palette='fluoro'] .evidence-score,
+[data-palette='fluoro'] .status-list dd {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+[data-palette='fluoro'][data-theme='dark'] .evidence-badge {
+  box-shadow: var(--glow) rgba(61, 220, 132, 0.45);
+}
+
+[data-palette='fluoro'][data-theme='dark'] .citation-badge:hover,
+[data-palette='fluoro'][data-theme='dark'] .citation-badge.is-linked {
+  box-shadow: var(--glow) rgba(255, 92, 122, 0.5);
+}
+
+[data-palette='fluoro'] .citation-badge:hover,
+[data-palette='fluoro'] .citation-badge.is-linked {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* --------------------------------------------------------------------------
+   3. Riso Zine: a two-ink risograph print. Federal blue and fluorescent pink
+      on uncoated paper, no black anywhere, with grain and slight
+      misregistration. Dark mode prints pink on blue stock.
+   -------------------------------------------------------------------------- */
+[data-palette='riso'] {
+  --bg: #f7f7f4;
+  --bg-raised: #fdfdfb;
+  --bg-sunken: #eeeef0;
+  --text: #1f2f73;
+  --text-muted: #3f4d8c;
+  --text-dim: #56639c;
+  --border: #dcdfee;
+  --border-strong: #c3c8e2;
+  --primary: #d41f7f;
+  --primary-hover: #b8186c;
+  --on-primary: #ffffff;
+  --accent: #c2186f;
+  --highlight: #ff48b0;
+  --on-highlight: #1a2766;
+  --accent-soft: rgba(255, 72, 176, 0.14);
+  --accent-ring: rgba(212, 31, 127, 0.45);
+  --primary-soft: rgba(212, 31, 127, 0.08);
+  --primary-ring: rgba(212, 31, 127, 0.32);
+  --success: #2c4bb8;
+  --success-soft: rgba(50, 85, 164, 0.1);
+  --helix-a: #3255a4;
+  --helix-b: #ff48b0;
+  --skeleton: #e6e8f2;
+  --skeleton-shine: #f7f7f4;
+  --selection: rgba(255, 72, 176, 0.28);
+  --scrim: rgba(247, 247, 244, 0.85);
+  --mark-bg: #3255a4;
+  --mark-line: #ffffff;
+  --mark-dot: #ff48b0;
+  --misreg: #ff48b0;
+  --font-display: 'Bricolage Grotesque', 'Hanken Grotesk', sans-serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.18 0 0 0 0 0.45 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-palette='riso'][data-theme='dark'] {
+  --bg: #18214a;
+  --bg-raised: #1f2a5c;
+  --bg-sunken: #253268;
+  --text: #f6f3ff;
+  --text-muted: #c9cdef;
+  --text-dim: #a1a7d6;
+  --border: #2f3c78;
+  --border-strong: #40509a;
+  --primary: #ff6bbd;
+  --primary-hover: #ff93cf;
+  --on-primary: #18214a;
+  --accent: #ff8fcb;
+  --highlight: #ff6bbd;
+  --on-highlight: #18214a;
+  --accent-soft: rgba(255, 107, 189, 0.16);
+  --accent-ring: rgba(255, 107, 189, 0.5);
+  --primary-soft: rgba(255, 107, 189, 0.12);
+  --primary-ring: rgba(255, 107, 189, 0.45);
+  --success: #9fb2ff;
+  --success-soft: rgba(159, 178, 255, 0.14);
+  --helix-a: #9fb2ff;
+  --helix-b: #ff6bbd;
+  --skeleton: #26336c;
+  --skeleton-shine: #2e3d7d;
+  --selection: rgba(255, 107, 189, 0.3);
+  --scrim: rgba(24, 33, 74, 0.85);
+  --mark-bg: #ff6bbd;
+  --mark-line: #18214a;
+  --mark-dot: #f6f3ff;
+  --misreg: #3a4fb8;
+}
+
+[data-palette='riso'] body {
+  background-image: var(--grain);
+  background-size: 180px 180px;
+}
+
+[data-palette='riso'] .hero-title {
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  text-shadow: 2px 2px 0 var(--misreg);
+}
+
+[data-palette='riso'] .panel-header h2,
+[data-palette='riso'] .evidence-rail-header h2,
+[data-palette='riso'] .how-title,
+[data-palette='riso'] .brand-name {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Two-ink misregistration on the main actions and the composer. */
+[data-palette='riso'] .btn-primary {
+  box-shadow: 3px 3px 0 var(--helix-a);
+}
+
+[data-palette='riso'] .btn-primary:hover:not(:disabled) {
+  box-shadow: 4px 4px 0 var(--helix-a);
+}
+
+[data-palette='riso'] .composer {
+  box-shadow: 6px 6px 0 var(--accent-soft), var(--shadow-md);
+}
+
+/* --------------------------------------------------------------------------
+   4. Indicator: a monochrome interface where colour only ever means data.
+      Each source gets its own hue on a universal-indicator scale (red to
+      blue), and the helix rungs, score meters and progress use the strip.
+   -------------------------------------------------------------------------- */
+[data-palette='litmus'] {
+  --bg: #f6f6f4;
+  --bg-raised: #ffffff;
+  --bg-sunken: #ededea;
+  --text: #16171a;
+  --text-muted: #45474d;
+  --text-dim: #5f626a;
+  --border: #e2e2de;
+  --border-strong: #c9c9c3;
+  --primary: #16171a;
+  --primary-hover: #2e3036;
+  --on-primary: #ffffff;
+  --accent: #16171a;
+  --highlight: #16171a;
+  --on-highlight: #ffffff;
+  --accent-soft: rgba(22, 23, 26, 0.06);
+  --accent-ring: rgba(22, 23, 26, 0.35);
+  --primary-soft: rgba(22, 23, 26, 0.06);
+  --primary-ring: rgba(22, 23, 26, 0.25);
+  --success: #2f8a3e;
+  --success-soft: rgba(47, 138, 62, 0.1);
+  --helix-a: #16171a;
+  --helix-b: #16171a;
+  --helix-spectrum: #e0352b, #f08a24, #e2b714, #4cae4f, #1f8fb3, #3a4fb8;
+  --strip: linear-gradient(90deg, #e0352b, #f08a24, #e2b714, #4cae4f, #1f8fb3, #3a4fb8);
+  --cite-l-bg: 90%;
+  --cite-l-text: 28%;
+  --skeleton: #e8e8e4;
+  --skeleton-shine: #f6f6f4;
+  --selection: rgba(226, 183, 20, 0.35);
+  --scrim: rgba(246, 246, 244, 0.85);
+  --mark-bg: #16171a;
+  --mark-line: #ffffff;
+  --mark-dot: #e2b714;
+  --font-display: 'Schibsted Grotesk', 'Hanken Grotesk', sans-serif;
+}
+
+[data-palette='litmus'][data-theme='dark'] {
+  --bg: #101113;
+  --bg-raised: #17181b;
+  --bg-sunken: #1e2024;
+  --text: #f2f2f0;
+  --text-muted: #b8bac0;
+  --text-dim: #8d9097;
+  --border: #26282d;
+  --border-strong: #34373d;
+  --primary: #f2f2f0;
+  --primary-hover: #ffffff;
+  --on-primary: #101113;
+  --accent: #f2f2f0;
+  --highlight: #f2f2f0;
+  --on-highlight: #101113;
+  --accent-soft: rgba(242, 242, 240, 0.08);
+  --accent-ring: rgba(242, 242, 240, 0.4);
+  --primary-soft: rgba(242, 242, 240, 0.08);
+  --primary-ring: rgba(242, 242, 240, 0.3);
+  --success: #7fd48c;
+  --success-soft: rgba(127, 212, 140, 0.12);
+  --helix-a: #f2f2f0;
+  --helix-b: #f2f2f0;
+  --cite-l-bg: 24%;
+  --cite-l-text: 82%;
+  --skeleton: #1d1f23;
+  --skeleton-shine: #25282d;
+  --selection: rgba(226, 183, 20, 0.3);
+  --scrim: rgba(16, 17, 19, 0.85);
+  --mark-bg: #f2f2f0;
+  --mark-line: #101113;
+}
+
+[data-palette='litmus'] .hero-title {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+[data-palette='litmus'] .panel-header h2,
+[data-palette='litmus'] .evidence-rail-header h2,
+[data-palette='litmus'] .how-title,
+[data-palette='litmus'] .brand-name {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Each source carries its hue on the indicator scale (set by app.js as --cite-h). */
+[data-palette='litmus'] .citation-badge,
+[data-palette='litmus'] .evidence-badge {
+  background: hsl(var(--cite-h, 0) 75% var(--cite-l-bg));
+  color: hsl(var(--cite-h, 0) 70% var(--cite-l-text));
+}
+
+[data-palette='litmus'] .citation-badge:hover,
+[data-palette='litmus'] .citation-badge.is-linked {
+  background: hsl(var(--cite-h, 0) 70% 45%);
+  color: #ffffff;
+}
+
+[data-palette='litmus'] .evidence-card.is-linked,
+[data-palette='litmus'] .evidence-card.pulse-highlight {
+  border-color: hsl(var(--cite-h, 0) 70% 50%);
+}
+
+[data-palette='litmus'] .scroll-progress,
+[data-palette='litmus'] .how-track-fill,
+[data-palette='litmus'] .score-meter span {
+  background: var(--strip);
+  background-size: 100% 100%;
+}
+
+[data-palette='litmus'] .evidence-count {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* ---------- Theme preview swatches (temporary, for choosing) ---------- */
+.palette-picker {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.palette-picker p {
+  font-size: var(--step--1);
+  color: var(--text-dim);
+  margin-bottom: 0.5rem;
+}
+
+.palette-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.palette-option {
+  min-height: 32px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.palette-option[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}

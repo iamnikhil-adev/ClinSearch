@@ -48,13 +48,30 @@
     let visible = true;
     let scrollTurn = 0;
     let start = performance.now();
-    let colors = { a: [10, 107, 91], b: [226, 185, 0] };
+    let colors = { a: [10, 107, 91], b: [226, 185, 0], spectrum: null };
+    let weight = 1;
+    let strength = 1;
 
     function refreshColors() {
+      const spectrum = readColor('--helix-spectrum', '');
       colors = {
         a: hexToRgb(readColor('--helix-a', '#0a6b5b')),
         b: hexToRgb(readColor('--helix-b', '#e2b900')),
+        spectrum: spectrum ? spectrum.split(/[\s,]+/).filter(Boolean).map(hexToRgb) : null,
       };
+      // Light backgrounds need heavier, stronger strands to read as clearly as on dark.
+      weight = parseFloat(readColor('--helix-weight', '1')) || 1;
+      strength = parseFloat(readColor('--helix-strength', '1')) || 1;
+    }
+
+    function spectrumAt(u) {
+      const list = colors.spectrum;
+      const pos = Math.min(0.999, Math.max(0, u)) * (list.length - 1);
+      const i = Math.floor(pos);
+      const f = pos - i;
+      const c0 = list[i];
+      const c1 = list[Math.min(list.length - 1, i + 1)];
+      return [0, 1, 2].map(function (k) { return Math.round(c0[k] + (c1[k] - c0[k]) * f); });
     }
 
     function resize() {
@@ -114,7 +131,7 @@
         const edge = Math.pow(Math.sin(Math.PI * u), 0.6);
         items.push({ kind: 'seg', a: strandA[i], b: strandA[i + 1], edge: edge, z: (strandA[i].z + strandA[i + 1].z) / 2 });
         items.push({ kind: 'seg', a: strandB[i], b: strandB[i + 1], edge: edge, z: (strandB[i].z + strandB[i + 1].z) / 2 });
-        if (i % 6 === 0) items.push({ kind: 'rung', a: strandA[i], b: strandB[i], edge: edge, z: (strandA[i].z + strandB[i].z) / 2 });
+        if (i % 6 === 0) items.push({ kind: 'rung', a: strandA[i], b: strandB[i], edge: edge, u: u, z: (strandA[i].z + strandB[i].z) / 2 });
       }
       items.sort(function (m, n) { return n.z - m.z; });
 
@@ -122,19 +139,20 @@
         const depth = Math.max(0.1, Math.min(1, 0.55 - it.z / (radius * 2.4)));
         if (it.kind === 'seg') {
           ctx.lineCap = 'round';
-          ctx.lineWidth = (narrow ? 2.2 : 3.2) * it.a.s * (0.55 + depth * 0.6);
-          ctx.strokeStyle = rgba(colors.a, (0.12 + 0.62 * depth) * it.edge * fadeScale);
+          ctx.lineWidth = (narrow ? 2.2 : 3.2) * weight * it.a.s * (0.55 + depth * 0.6);
+          ctx.strokeStyle = rgba(colors.a, Math.min(1, (0.12 + 0.62 * depth) * it.edge * fadeScale * strength));
           ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.stroke();
           return;
         }
-        const alpha = (0.1 + 0.5 * depth) * it.edge * fadeScale;
+        const alpha = Math.min(1, (0.1 + 0.5 * depth) * it.edge * fadeScale * strength);
         const mx = (it.a.x + it.b.x) / 2;
         const my = (it.a.y + it.b.y) / 2;
         ctx.lineCap = 'round';
-        ctx.lineWidth = (narrow ? 1.6 : 2.2) * (it.a.s + it.b.s) / 2;
-        ctx.strokeStyle = rgba(colors.a, alpha);
+        ctx.lineWidth = (narrow ? 1.6 : 2.2) * weight * (it.a.s + it.b.s) / 2;
+        const rungB = colors.spectrum ? spectrumAt(it.u) : colors.b;
+        ctx.strokeStyle = rgba(colors.spectrum ? rungB : colors.a, alpha);
         ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(mx, my); ctx.stroke();
-        ctx.strokeStyle = rgba(colors.b, Math.min(1, alpha * 1.5));
+        ctx.strokeStyle = rgba(rungB, Math.min(1, alpha * 1.5));
         ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(it.b.x, it.b.y); ctx.stroke();
       });
     }
