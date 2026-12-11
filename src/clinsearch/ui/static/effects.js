@@ -36,7 +36,8 @@
 
   // ---------------------------------------------------------------------------
   // Helix: a DNA double helix drawn in 3D (perspective-projected canvas 2D).
-  // It turns slowly, the pointer tilts it, and scrolling turns it a little more.
+  // It turns slowly on its own, the pointer tilts it, and page scroll spins it
+  // (one full turn per SCROLL_PER_TURN pixels, eased so it glides to a stop).
   // ---------------------------------------------------------------------------
   function initHelix(canvas) {
     if (!canvas || !canvas.getContext) return null;
@@ -46,7 +47,9 @@
     let height = 0;
     let raf = 0;
     let visible = true;
+    const SCROLL_PER_TURN = 520;
     let scrollTurn = 0;
+    let scrollTarget = 0;
     let start = performance.now();
     let colors = { a: [10, 107, 91], b: [226, 185, 0], spectrum: null };
     let weight = 1;
@@ -112,6 +115,7 @@
       const focal = 900;
       const tiltX = 0.28 + pointer.y * 0.5;
       const tiltY = pointer.x * 0.22;
+      if (!reduceMotion.matches) scrollTurn += (scrollTarget - scrollTurn) * 0.12;
       const phase = t * 0.5 + scrollTurn;
       const fadeScale = narrow ? 0.85 : 1;
 
@@ -213,8 +217,10 @@
         if (reduceMotion.matches) renderStill();
         else wake();
       },
-      setScroll: function (progress) {
-        scrollTurn = progress * Math.PI * 1.5;
+      // Takes the page's scroll offset in pixels. Reduced motion keeps the still frame.
+      setScroll: function (scrollY) {
+        scrollTarget = (scrollY / SCROLL_PER_TURN) * Math.PI * 2;
+        if (!reduceMotion.matches && visible) wake();
       },
     };
   }
@@ -332,7 +338,7 @@
         const h = hero.offsetHeight || 1;
         const p = Math.min(1, Math.max(0, y / h));
         root.style.setProperty('--hero-progress', p.toFixed(4));
-        if (helix) helix.setScroll(p);
+        if (helix) helix.setScroll(y);
       }
       linked.forEach(function (el) {
         const rect = el.getBoundingClientRect();
