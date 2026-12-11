@@ -99,7 +99,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Blood flow: red cells tumble through a vessel, surging with each beat.
+  // 2. Blood flow: red cells tumble through a vessel, drifting at a steady speed.
   // ---------------------------------------------------------------------------
   const flowCells = (function () {
     const r = rng(7);
@@ -110,15 +110,8 @@
     return list;
   })();
 
-  function beat(t) {
-    // integral of a pulsed speed: steady drift plus a surge per heartbeat
-    const bpm = 1.15;
-    const phase = t * bpm;
-    const whole = Math.floor(phase);
-    const frac = phase - whole;
-    const surge = function (f) { return f < 0.35 ? (f / 0.35) - Math.sin((f / 0.35) * TAU) / TAU : 1; };
-    return t * 0.06 + (whole + surge(frac)) * 0.1;
-  }
+  // Cells drift at one constant speed so the flow never speeds up or slows down.
+  const FLOW_SPEED = 0.175;
 
   function vesselY(u, w, h, t) {
     return h / 2 + Math.sin(u * 4.4 + 0.6) * h * 0.14;
@@ -126,7 +119,7 @@
 
   function bloodflow(ctx, w, h, t, p) {
     const radius = h * 0.26;
-    const pulse = 1 + 0.04 * Math.max(0, Math.sin(t * 1.15 * TAU)) ** 6;
+    const pulse = 1;
     // vessel walls
     ['top', 'bottom'].forEach(function (side) {
       ctx.beginPath();
@@ -146,7 +139,7 @@
     ctx.fillStyle = col(p.red, 0.05);
     ctx.fill();
 
-    const travel = beat(t);
+    const travel = t * FLOW_SPEED;
     flowCells.forEach(function (c) {
       // cells in the middle of the vessel move faster (laminar flow)
       const laneSpeed = 1.25 - 0.55 * c.lane * c.lane;
