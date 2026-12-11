@@ -1,6 +1,6 @@
 /* ==========================================================================
    ClinSearch design system: "Fluorescence"
-   Colours from fluorescence microscopy channels: CFP cyan carries the
+   Colours inspired by fluorescence microscopy channels: burnt orange carries the
    actions, GFP green marks evidence, mCherry red marks citations. Dark mode
    is the dark field; light mode is brightfield. IBM Plex Sans, Serif and Mono
    (Mono for scores and readouts). Score meters use a universal-indicator
@@ -41,24 +41,25 @@
   --white: #ffffff;
 
   /* Semantic tokens: light (default) */
-  --bg: #f4f6fa;
-  --bg-raised: #ffffff;
-  --bg-sunken: #e9edf4;
+  --bg: #f4eddd;
+  --bg-raised: #fcf8ee;
+  --bg-sunken: #ebe3cf;
   --text: #0e1424;
   --text-muted: #3c465d;
   --text-dim: #5b6579;
-  --border: #dde2ec;
-  --border-strong: #c5ccda;
-  --primary: #0b5d7b;
-  --primary-hover: #084a62;
+  --border: #e0d7c1;
+  --border-strong: #cdc2a8;
+  --primary: #c9480f;
+  --primary-hover: #a63a08;
+  --primary-text: #a63a08;
   --on-primary: #ffffff;
   --accent: #c8223f;
   --highlight: #0f8a4a;
   --on-highlight: #ffffff;
   --accent-soft: rgba(200, 34, 63, 0.09);
   --accent-ring: rgba(200, 34, 63, 0.42);
-  --primary-soft: rgba(11, 93, 123, 0.08);
-  --primary-ring: rgba(11, 93, 123, 0.32);
+  --primary-soft: rgba(201, 72, 15, 0.08);
+  --primary-ring: rgba(201, 72, 15, 0.32);
   --success: #0f8a4a;
   --success-soft: rgba(15, 138, 74, 0.1);
   --warning: var(--amber-700);
@@ -67,25 +68,25 @@
   --error: var(--red-700);
   --error-soft: rgba(176, 36, 61, 0.08);
   --error-border: rgba(176, 36, 61, 0.28);
-  --shadow-color: 160deg 25% 20%;
+  --shadow-color: 35deg 30% 20%;
   --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06);
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 12px 32px -16px hsl(var(--shadow-color) / 0.22);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 28px 60px -28px hsl(var(--shadow-color) / 0.35);
-  --helix-a: #0b5d7b;
+  --helix-a: #c9480f;
   --helix-b: #0f9a52;
   --helix-weight: 1.7;
   --score-strip: linear-gradient(90deg, #e0352b, #f08a24, #e2b714, #4cae4f, #1f8fb3, #3a4fb8);
   --helix-strength: 1.35;
-  --skeleton: #e4e8f0;
-  --skeleton-shine: #f4f6fa;
-  --selection: rgba(11, 93, 123, 0.16);
-  --scrim: rgba(244, 246, 250, 0.82);
+  --skeleton: #e9e0cc;
+  --skeleton-shine: #f4eddd;
+  --selection: rgba(201, 72, 15, 0.16);
+  --scrim: rgba(244, 237, 221, 0.82);
   --sheen: rgba(255, 255, 255, 0.28);
   --kbd-bg: rgba(255, 255, 255, 0.18);
   --mask: #000;
 
   /* Brand mark */
-  --mark-bg: #0b5d7b;
+  --mark-bg: #c9480f;
   --mark-line: #ffffff;
   --mark-dot: #3ddc84;
 
@@ -130,14 +131,15 @@
   --text-dim: #7c879f;
   --border: #1a2236;
   --border-strong: #27324d;
-  --primary: #38c4ec;
-  --primary-hover: #6dd5f3;
+  --primary: #ff9a5c;
+  --primary-text: #ff9a5c;
+  --primary-hover: #ffb685;
   --on-primary: #05070d;
   --accent: #ff5c7a;
   --accent-soft: rgba(255, 92, 122, 0.12);
   --accent-ring: rgba(255, 92, 122, 0.5);
-  --primary-soft: rgba(56, 196, 236, 0.12);
-  --primary-ring: rgba(56, 196, 236, 0.45);
+  --primary-soft: rgba(255, 154, 92, 0.12);
+  --primary-ring: rgba(255, 154, 92, 0.45);
   --success: #3ddc84;
   --success-soft: rgba(61, 220, 132, 0.12);
   --warning: var(--amber-300);
@@ -149,16 +151,16 @@
   --shadow-color: 160deg 60% 2%;
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.3), 0 16px 40px -18px hsl(var(--shadow-color) / 0.7);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.3), 0 30px 70px -30px hsl(var(--shadow-color) / 0.9);
-  --helix-a: #38c4ec;
+  --helix-a: #ff9a5c;
   --helix-b: #3ddc84;
   --helix-weight: 1;
   --helix-strength: 1;
   --skeleton: #121a2c;
   --skeleton-shine: #1a2440;
-  --selection: rgba(56, 196, 236, 0.3);
+  --selection: rgba(255, 154, 92, 0.3);
   --scrim: rgba(5, 7, 13, 0.82);
   --kbd-bg: rgba(8, 19, 16, 0.14);
-  --mark-bg: #38c4ec;
+  --mark-bg: #ff9a5c;
   --mark-line: #05070d;
   --highlight: #3ddc84;
   --on-highlight: #04170c;
@@ -201,7 +203,7 @@ body {
 }
 
 a {
-  color: var(--primary);
+  color: var(--primary-text);
   text-underline-offset: 0.2em;
 }
 
@@ -594,7 +596,7 @@ textarea {
   font-size: var(--step-1);
   line-height: 1.5;
   color: var(--text);
-  caret-color: var(--primary);
+  caret-color: var(--primary-text);
 }
 
 .composer textarea::placeholder {
@@ -633,7 +635,7 @@ textarea {
 }
 
 .chip:hover {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-ring);
   background: var(--primary-soft);
 }
@@ -778,7 +780,7 @@ textarea {
 
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--primary-ring);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .btn-ghost {
@@ -819,7 +821,7 @@ textarea {
 
 .safety-note .icon {
   margin-top: 0.2em;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .safety-note strong {
@@ -887,7 +889,7 @@ textarea {
 }
 
 .loader-picker button[aria-checked='true'] {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-ring);
   background: var(--primary-soft);
 }
@@ -1485,7 +1487,7 @@ textarea {
   align-items: center;
   gap: 0.25rem;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: none;
 }
 
@@ -1515,7 +1517,7 @@ textarea {
   border: 0;
   font-size: var(--step--1);
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
   border-radius: var(--radius-xs);
 }
@@ -1653,7 +1655,7 @@ textarea {
   margin-bottom: 0.9rem;
   border-radius: 50%;
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
