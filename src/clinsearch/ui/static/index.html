@@ -1,126 +1,176 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="ClinSearch: Biomedical Literature Search and Evidence-Grounded Generation Dashboard">
-  <title>ClinSearch | Evidence-Grounded Biomedical Intelligence</title>
+  <meta name="description" content="ClinSearch: biomedical literature search and evidence-grounded answers with cited PubMed passages.">
+  <meta name="color-scheme" content="light dark">
+  <title>ClinSearch | Evidence-Grounded Biomedical Search</title>
+  <script>
+    // Apply the saved or system theme before first paint so the page never flashes.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('clinsearch-theme'); } catch (e) { saved = null; }
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (dark ? 'dark' : 'light'));
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230d9488%27/%3E%3Ccircle cx=%2714%27 cy=%2714%27 r=%268%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27/%3E%3Cpath d=%27M20 20l7 7%27 stroke=%27white%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%230b5d7b%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%233ddc84%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="app-layout">
-    <!-- Biomedical Safety Notice -->
-    <aside class="safety-banner" id="safety-disclaimer" role="alert">
-      <div class="safety-banner-content">
-        <span class="safety-icon" aria-hidden="true">&#9888;</span>
-        <div class="safety-text">
-          <strong>Biomedical Research Notice:</strong> ClinSearch is an academic information retrieval and evidence synthesis system for research support. It is <strong>not</strong> an autonomous diagnostic tool, does <strong>not</strong> provide treatment recommendations, and does <strong>not</strong> replace clinical judgment.
-        </div>
-      </div>
-    </aside>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.6v.1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9v6M14.5 9v6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 5.5H18.5V10.5"/><path d="M18.5 5.5L11 13"/><path d="M16.5 14v4a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18v-8A1.5 1.5 0 0 1 7 8.5h4"/></symbol>
+  </svg>
 
-    <!-- Top Navigation Header -->
-    <header class="navbar">
-      <div class="navbar-brand">
-        <div class="brand-logo" aria-hidden="true">CS</div>
-        <div class="brand-info">
-          <h1>ClinSearch</h1>
-          <span class="brand-tagline">Evidence-Grounded Biomedical Search</span>
+  <div class="app-layout">
+    <!-- Top bar -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="ClinSearch home">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" class="brand-mark-bg"/>
+            <circle cx="13" cy="13" r="6.5" class="brand-mark-ring"/>
+            <circle cx="13" cy="13" r="2.2" class="brand-mark-dot"/>
+            <path d="M18 18l6.5 6.5" class="brand-mark-ring"/>
+          </svg>
+          <span class="brand-name">ClinSearch</span>
+        </a>
+
+        <div class="topbar-actions">
+          <div class="status" id="runtime-badges">
+            <button type="button" class="status-trigger" id="badge-health" aria-expanded="false" aria-controls="status-panel">
+              <span class="status-light" aria-hidden="true"></span>
+              <span id="health-text">Connecting</span>
+              <svg class="icon icon-sm status-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <div class="status-panel" id="status-panel" hidden>
+              <p class="status-panel-title">Service status</p>
+              <dl class="status-list">
+                <div><dt>Index</dt><dd id="index-text">Not loaded yet</dd></div>
+                <div><dt>Passages indexed</dt><dd id="chunks-text">Not loaded yet</dd></div>
+                <div><dt>Compute device</dt><dd id="device-text">Not loaded yet</dd></div>
+                <div><dt>Default answer mode</dt><dd id="mode-text">Not loaded yet</dd></div>
+                <div><dt>Version</dt><dd id="version-text">Not loaded yet</dd></div>
+              </dl>
+            </div>
+          </div>
+          <button type="button" class="icon-button" id="btn-theme" aria-label="Switch to dark theme">
+            <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          </button>
         </div>
       </div>
-      <div class="runtime-badges" id="runtime-badges">
-        <div class="badge badge-pulse" id="badge-health" title="Service Health">
-          <span class="status-dot"></span>
-          <span id="health-text">Connecting...</span>
-        </div>
-        <div class="badge" id="badge-index" title="Active Verified Index">
-          <span class="badge-label">Index:</span>
-          <span id="index-text">--</span>
-        </div>
-        <div class="badge" id="badge-device" title="Resolved Compute Device">
-          <span class="badge-label">Device:</span>
-          <span id="device-text">--</span>
-        </div>
-        <div class="badge" id="badge-mode" title="Default Generation Mode">
-          <span class="badge-label">Mode:</span>
-          <span id="mode-text">--</span>
-        </div>
-      </div>
+      <span class="scroll-progress" aria-hidden="true"></span>
     </header>
 
-    <!-- Main Container -->
     <main class="main-content">
-      <!-- Query / Control Center -->
-      <section class="card query-card">
-        <div class="card-header">
-          <h2>Biomedical Query & Synthesis</h2>
-          <span class="card-subtitle">Ask clinical questions or retrieve ranked literature evidence</span>
+      <!-- Hero and query composer -->
+      <section class="hero" aria-labelledby="hero-title">
+        <canvas class="helix" id="helix-canvas" aria-hidden="true"></canvas>
+        <div class="hero-inner">
+          <h1 id="hero-title" class="hero-title" data-blur-text>Ask the literature. Read the evidence.</h1>
+          <p class="hero-lede">Hybrid search over PubMed abstracts, reranked with MedCPT, with every claim traced to the passage that supports it.</p>
+
+          <section class="composer" aria-label="Biomedical Query &amp; Synthesis">
+            <form id="search-form" class="query-form" onsubmit="return false;">
+              <label for="query-input" class="visually-hidden">Biomedical question</label>
+              <textarea
+                id="query-input"
+                rows="3"
+                placeholder="Ask a clinical or biomedical question, for example: did remdesivir shorten recovery in hospitalized COVID-19 patients?"
+                required
+              ></textarea>
+
+              <div class="examples" role="group" aria-label="Example questions">
+                <span class="examples-label">Try</span>
+                <button type="button" class="chip" data-query="What was the efficacy of nirmatrelvir plus ritonavir in the EPIC-HR trial?">Paxlovid in EPIC-HR</button>
+                <button type="button" class="chip" data-query="Does molnupiravir reduce hospitalization or death in outpatients with COVID-19?">Molnupiravir outcomes</button>
+                <button type="button" class="chip" data-query="Did remdesivir shorten time to recovery in hospitalized COVID-19 patients?">Remdesivir recovery</button>
+              </div>
+
+              <div class="composer-controls">
+                <div class="control-group">
+                  <span class="control-label" id="mode-label">Answer mode</span>
+                  <div class="segmented" id="mode-select" role="radiogroup" aria-labelledby="mode-label">
+                    <label class="segment" title="Generate an answer with the language model (Gemini or Qwen, set on the server)">
+                      <input type="radio" name="mode" value="real" checked>
+                      <span>Real</span>
+                    </label>
+                    <label class="segment" title="Extractive answer built from the passages, no language model">
+                      <input type="radio" name="mode" value="mock">
+                      <span>Fast</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="control-group">
+                  <span class="control-label" id="topk-label">Passages</span>
+                  <div class="segmented" id="top-k-select" role="radiogroup" aria-labelledby="topk-label">
+                    <label class="segment"><input type="radio" name="top_k" value="3"><span>3</span></label>
+                    <label class="segment"><input type="radio" name="top_k" value="5" checked><span>5</span></label>
+                    <label class="segment"><input type="radio" name="top_k" value="10"><span>10</span></label>
+                    <label class="segment"><input type="radio" name="top_k" value="15"><span>15</span></label>
+                  </div>
+                </div>
+                <div class="action-buttons">
+                  <button type="button" id="btn-search" class="btn btn-secondary">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                    <span>Search Literature</span>
+                  </button>
+                  <button type="button" id="btn-ask" class="btn btn-primary">
+                    <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+                    <span>Ask ClinSearch</span>
+                    <kbd class="kbd" id="ask-shortcut" aria-hidden="true">Ctrl ↵</kbd>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+
+          <aside class="safety-note" id="safety-disclaimer" role="note">
+            <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+            <p><strong>Biomedical Research Notice:</strong> ClinSearch supports literature research. It is <strong>not</strong> a diagnostic tool, does <strong>not</strong> give treatment recommendations, and does <strong>not</strong> replace clinical judgment.</p>
+          </aside>
         </div>
-        <form id="search-form" class="query-form" onsubmit="return false;">
-          <div class="textarea-wrapper">
-            <label for="query-input" class="visually-hidden">Biomedical Query</label>
-            <textarea
-              id="query-input"
-              rows="3"
-              placeholder="Enter a biomedical or clinical question (e.g. What are the common neurological manifestations of anti-NMDA receptor encephalitis?)..."
-              required
-            ></textarea>
-          </div>
-
-          <!-- Example Queries -->
-          <div class="examples-container">
-            <span class="examples-label">Example queries:</span>
-            <div class="chips-list">
-              <button type="button" class="chip" data-query="What was the efficacy of nirmatrelvir plus ritonavir in the EPIC-HR trial?">Paxlovid EPIC-HR</button>
-              <button type="button" class="chip" data-query="Does molnupiravir reduce hospitalization or death in outpatients with COVID-19?">Molnupiravir outcomes</button>
-              <button type="button" class="chip" data-query="Did remdesivir shorten time to recovery in hospitalized COVID-19 patients?">Remdesivir recovery</button>
-            </div>
-          </div>
-
-          <!-- Form Controls -->
-          <div class="form-actions">
-            <div class="action-options">
-              <div class="option-group">
-                <label for="top-k-select">Evidence Chunks (top_k):</label>
-                <select id="top-k-select" name="top_k">
-                  <option value="3">3 Chunks</option>
-                  <option value="5" selected>5 Chunks</option>
-                  <option value="10">10 Chunks</option>
-                  <option value="15">15 Chunks</option>
-                </select>
-              </div>
-              <div class="option-group">
-                <label for="mode-select">Execution Mode:</label>
-                <select id="mode-select" name="mode">
-                  <option value="real">Real (LLM answer)</option>
-                  <option value="mock">Fast (extractive, no LLM)</option>
-                </select>
-              </div>
-            </div>
-            <div class="action-buttons">
-              <button type="button" id="btn-search" class="btn btn-secondary">
-                <span class="btn-icon">&#128269;</span> Search Literature
-              </button>
-              <button type="button" id="btn-ask" class="btn btn-primary">
-                <span class="btn-icon">&#10024;</span> Ask ClinSearch
-              </button>
-            </div>
-          </div>
-        </form>
       </section>
 
-      <!-- Status and Notification Feedback -->
+      <!-- Status and feedback -->
       <section id="feedback-area" class="feedback-area" aria-live="polite">
-        <div id="loading-spinner" class="spinner-container hidden">
-          <div class="spinner"></div>
-          <p id="spinner-msg">Retrieving and synthesizing evidence...</p>
+        <div id="loading-spinner" class="pipeline hidden">
+          <p id="spinner-msg" class="pipeline-message">Retrieving and synthesizing evidence</p>
+          <div class="loader-stage">
+            <canvas id="loader-canvas" class="loader-canvas" aria-hidden="true"></canvas>
+            <div class="loader-picker" id="loader-picker" role="radiogroup" aria-label="Loading animation"></div>
+          </div>
+          <ol class="pipeline-steps" id="pipeline-steps">
+            <li data-stage="retrieve"><span class="pipeline-dot" aria-hidden="true"></span>Lexical and dense retrieval</li>
+            <li data-stage="fuse"><span class="pipeline-dot" aria-hidden="true"></span>Rank fusion</li>
+            <li data-stage="rerank"><span class="pipeline-dot" aria-hidden="true"></span>MedCPT rerank</li>
+            <li data-stage="generate"><span class="pipeline-dot" aria-hidden="true"></span>Grounded answer</li>
+          </ol>
+          <div class="skeletons" aria-hidden="true">
+            <div class="skeleton skeleton-answer"><span></span><span></span><span></span><span></span></div>
+            <div class="skeleton-rail">
+              <div class="skeleton skeleton-card"><span></span><span></span><span></span></div>
+              <div class="skeleton skeleton-card"><span></span><span></span><span></span></div>
+            </div>
+          </div>
         </div>
         <div id="error-banner" class="alert alert-error hidden" role="alert">
-          <span class="alert-icon">&#10060;</span>
+          <svg class="icon alert-icon" aria-hidden="true"><use href="#i-alert"/></svg>
           <div class="alert-body">
             <strong id="error-title">Error</strong>
             <p id="error-detail">An error occurred.</p>
@@ -128,95 +178,122 @@
         </div>
       </section>
 
-      <!-- Results Workspace -->
-      <section id="results-workspace" class="results-workspace hidden">
-        <!-- Abstention Display Card -->
-        <article id="abstain-card" class="card card-warning hidden">
-          <div class="card-header">
-            <h3>&#128683; System Abstained from Answering</h3>
-          </div>
-          <div class="card-body">
-            <p id="abstain-reason" class="abstain-text">Insufficient biomedical evidence was retrieved to support a confident answer.</p>
-          </div>
-        </article>
-
-        <!-- Synthesized Answer Card -->
-        <article id="answer-card" class="card answer-card hidden">
-          <div class="card-header">
-            <div class="header-title-group">
-              <h3>Synthesized Clinical Answer</h3>
-              <span id="answer-status-pill" class="pill pill-success">Answered</span>
+      <!-- Results -->
+      <section id="results-workspace" class="results-workspace hidden" aria-label="Results">
+        <div class="results-main">
+          <article id="abstain-card" class="panel panel-warning hidden">
+            <div class="panel-header">
+              <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
+              <h2>ClinSearch held back an answer</h2>
             </div>
-            <button type="button" id="btn-copy-answer" class="btn-text" title="Copy answer">Copy</button>
-          </div>
-          <div class="card-body">
+            <p id="abstain-reason" class="abstain-text">The retrieved evidence was not strong enough to support a confident answer.</p>
+            <p class="abstain-hint">Try rephrasing the question, naming the drug or trial, or retrieving more passages.</p>
+          </article>
+
+          <article id="answer-card" class="panel answer-panel hidden">
+            <div class="panel-header answer-header">
+              <div class="header-title-group">
+                <h2>Answer</h2>
+                <span id="answer-status-pill" class="pill pill-success">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Grounded in sources
+                </span>
+              </div>
+              <button type="button" id="btn-copy-answer" class="btn btn-ghost" aria-label="Copy answer">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
             <div id="answer-content" class="answer-content"></div>
-          </div>
 
-          <!-- Claim Verification Table -->
-          <div class="claims-section">
-            <h4>Claim Grounding Verification</h4>
-            <div class="table-responsive">
-              <table class="claims-table">
-                <thead>
-                  <tr>
-                    <th>Claim Statement</th>
-                    <th>Status</th>
-                    <th>Cited Evidence</th>
-                  </tr>
-                </thead>
-                <tbody id="claims-table-body">
-                  <!-- Populated by JS -->
-                </tbody>
-              </table>
+            <div class="claims-section">
+              <h3>Claim Grounding Verification</h3>
+              <p class="claims-hint">Each sentence of the answer, checked against the passages it cites.</p>
+              <div class="table-responsive">
+                <table class="claims-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Claim</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Sources</th>
+                    </tr>
+                  </thead>
+                  <tbody id="claims-table-body"></tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <!-- Evidence Inspector Cards -->
-        <article id="evidence-panel" class="card evidence-panel">
-          <div class="card-header">
-            <h3>Retrieved Evidence Passages (<span id="evidence-count">0</span>)</h3>
-            <span class="card-subtitle">Click citations ([E#]) above to inspect supporting text</span>
-          </div>
-          <div id="evidence-cards-container" class="evidence-grid">
-            <!-- Evidence cards dynamically injected here -->
-          </div>
-        </article>
-
-        <!-- Provenance & Latency Footer -->
-        <article id="provenance-card" class="card provenance-card">
-          <div class="card-header">
-            <h4>Pipeline Provenance & Performance</h4>
-          </div>
-          <div class="card-body provenance-grid">
+          <article id="provenance-card" class="provenance" aria-label="Pipeline provenance and performance">
             <div class="stat-item">
-              <span class="stat-label">Total Latency</span>
-              <span class="stat-value" id="stat-latency">-- ms</span>
+              <span class="stat-label">Total latency</span>
+              <span class="stat-value" id="stat-latency">--</span>
             </div>
             <div class="stat-item">
-              <span class="stat-label">Candidate Chunks</span>
+              <span class="stat-label">Passages returned</span>
               <span class="stat-value" id="stat-candidates">--</span>
             </div>
             <div class="stat-item">
-              <span class="stat-label">Index ID</span>
-              <span class="stat-value font-mono" id="stat-index-id">--</span>
+              <span class="stat-label">Index</span>
+              <span class="stat-value stat-id" id="stat-index-id">--</span>
             </div>
             <div class="stat-item">
-              <span class="stat-label">Model Engine</span>
+              <span class="stat-label">Engine</span>
               <span class="stat-value" id="stat-engine">--</span>
             </div>
+          </article>
+        </div>
+
+        <aside id="evidence-panel" class="evidence-rail" aria-labelledby="evidence-heading">
+          <div class="evidence-rail-header">
+            <h2 id="evidence-heading">Evidence <span class="evidence-count" id="evidence-count">0</span></h2>
+            <p class="evidence-hint">Hover or select a citation to find its passage.</p>
           </div>
-        </article>
+          <div id="evidence-cards-container" class="evidence-list"></div>
+        </aside>
+      </section>
+
+      <!-- How it works: a real four-stage sequence, drawn as you scroll -->
+      <section class="how" id="how-it-works" aria-labelledby="how-title" data-scroll-progress>
+        <div class="how-inner">
+          <h2 id="how-title" class="how-title">How an answer is built</h2>
+          <p class="how-lede">Four stages run on every question. Each one is visible in the results, so you can check the work.</p>
+          <div class="how-track" aria-hidden="true"><canvas class="how-vessel" id="how-vessel"></canvas><span class="how-track-fill"></span></div>
+          <ol class="how-steps">
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">1</span>
+              <h3>Retrieve</h3>
+              <p>BM25 keyword search and MedCPT dense embeddings each pull candidate passages from the PubMed index.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">2</span>
+              <h3>Fuse</h3>
+              <p>Reciprocal rank fusion merges the two lists, so a passage either method finds can rise to the top.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">3</span>
+              <h3>Rerank</h3>
+              <p>The MedCPT cross-encoder reads each candidate against your question and orders them again.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">4</span>
+              <h3>Ground</h3>
+              <p>The answer cites passages as E1, E2 and so on. Every claim is checked against what it cites, and ClinSearch holds back when the evidence is thin.</p>
+            </li>
+          </ol>
+        </div>
       </section>
     </main>
 
-    <!-- Footer -->
     <footer class="app-footer">
-      <p>ClinSearch &copy; 2026 &bull; Advanced Biomedical Information Retrieval &bull; Portfolio Engineering Project</p>
+      <p>ClinSearch is a biomedical information retrieval and research-support project. Answers cite PubMed abstracts and can be wrong; check the sources.</p>
     </footer>
   </div>
 
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/effects.js"></script>
+
+  <script src="/static/loaders.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
