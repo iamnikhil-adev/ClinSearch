@@ -31,7 +31,8 @@
 
   function palette() {
     return {
-      primary: rgb(css('--primary', '#c9480f')),
+      primary: rgb(css('--primary', '#0b5d7b')),
+      helix: rgb(css('--helix-a', '#c9480f')),
       green: rgb(css('--helix-b', '#0f9a52')),
       red: rgb(css('--accent', '#c8223f')),
       text: rgb(css('--text', '#0e1424')),
@@ -78,7 +79,7 @@
         const order = front ? [['b', -1], ['a', 1]] : [['a', 1], ['b', -1]];
         order.forEach(function (o) {
           const z = o[1] * s1.za;
-          ctx.strokeStyle = col(o[0] === 'a' ? p.primary : p.green, (0.35 + 0.55 * (z + 1) / 2) * fade * p.strength);
+          ctx.strokeStyle = col(o[0] === 'a' ? p.helix : p.green, (0.35 + 0.55 * (z + 1) / 2) * fade * p.strength);
           ctx.lineWidth = (1.4 + 1.6 * (z + 1) / 2) * p.weight;
           ctx.beginPath();
           ctx.moveTo(s0.x, s0[o[0]]);
@@ -86,7 +87,7 @@
           ctx.stroke();
         });
         if (i % 4 === 0) {
-          ctx.strokeStyle = col(i % 8 === 0 ? p.primary : p.green, 0.28 * fade * p.strength);
+          ctx.strokeStyle = col(i % 8 === 0 ? p.helix : p.green, 0.28 * fade * p.strength);
           ctx.lineWidth = 1.2 * p.weight;
           ctx.beginPath();
           ctx.moveTo(s1.x, s1.a);
