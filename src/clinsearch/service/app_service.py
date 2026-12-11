@@ -12,7 +12,7 @@ import torch
 from clinsearch import __version__
 from clinsearch.core.config import Settings, get_settings
 from clinsearch.data.embeddings.medcpt import MedCPTEmbedder
-from clinsearch.data.embeddings.models import EmbeddingConfig
+from clinsearch.data.embeddings.models import EmbeddingConfig, QueryEmbedding
 from clinsearch.data.embeddings.service import EmbeddingService
 from clinsearch.data.indexing.exceptions import IncompatibleIndexError
 from clinsearch.data.indexing.persistence import IndexRepository
@@ -29,6 +29,7 @@ from clinsearch.retrieval.models import RetrievalResult
 from clinsearch.retrieval.pipeline import RetrievalPipeline
 from clinsearch.retrieval.protocols import ChunkResolverProtocol
 from clinsearch.retrieval.synonyms import expand_query
+from clinsearch.service.cache import TTLCache
 from clinsearch.service.models import ApplicationStats
 
 
@@ -77,6 +78,14 @@ class ClinSearchAppService:
         self._query_encoder_lock = threading.Lock()
         self._cross_encoder_lock = threading.Lock()
         self._generator_lock = threading.Lock()
+        # Real-mode generation saturates the CPU, so only one runs at a time; others queue.
+        self._real_generation_slot = threading.Semaphore(1)
+
+        # Repeated queries are common (demos, example chips); cache them. Results are
+        # immutable models, so sharing them between requests is safe.
+        self._embedding_cache: TTLCache[QueryEmbedding] = TTLCache(512, 3600.0)
+        self._search_cache: TTLCache[RetrievalResult] = TTLCache(256, 900.0)
+        self._answer_cache: TTLCache[RagResponse] = TTLCache(128, 900.0)
 
         # 1. Load and verify index artifacts via IndexRepository
         self._repo = IndexRepository(base_path=self._index_dir)
@@ -214,6 +223,19 @@ class ClinSearchAppService:
         if level == "all":
             self._ensure_generator(self._generator)
 
+    @staticmethod
+    def _normalize(text: str) -> str:
+        return " ".join(text.lower().split())
+
+    def _embed_cached(self, text: str) -> QueryEmbedding:
+        key = self._normalize(text)
+        cached = self._embedding_cache.get(key)
+        if cached is not None:
+            return cached
+        embedding = self._embedding_service.embed_query(expand_query(text))
+        self._embedding_cache.put(key, embedding)
+        return embedding
+
     def search(
         self,
         query_text: str,
@@ -231,11 +253,15 @@ class ClinSearchAppService:
             Authoritative RetrievalResult model.
         """
         qid = query_id or f"q_{uuid.uuid4().hex[:12]}"
+        cache_key = (self._normalize(query_text), top_k)
+        cached = self._search_cache.get(cache_key)
+        if cached is not None:
+            return cached.model_copy(update={"query_id": qid, "query_text": query_text})
         self._ensure_query_encoder()
         self._ensure_cross_encoder()
         # Brand names are expanded to generic names for retrieval (see retrieval.synonyms);
         # the result reports the query exactly as the user typed it.
-        query_embedding = self._embedding_service.embed_query(expand_query(query_text))
+        query_embedding = self._embed_cached(query_text)
         result = self._retrieval_pipeline.retrieve(
             query_id=qid,
             query=query_embedding,
@@ -244,6 +270,7 @@ class ClinSearchAppService:
             manifest=self._manifest,
             top_k=top_k,
         )
+        self._search_cache.put(cache_key, result)
         return result.model_copy(update={"query_text": query_text})
 
     def ask(
@@ -272,6 +299,11 @@ class ClinSearchAppService:
             ExtractiveMockProvider() if effective_mode == "mock" else self._generator
         )
 
+        cache_key = (self._normalize(question), top_k, effective_mode)
+        cached_answer = self._answer_cache.get(cache_key)
+        if cached_answer is not None:
+            return cached_answer.model_copy(update={"query_id": qid, "question": question})
+
         self._ensure_query_encoder()
         self._ensure_cross_encoder()
         self._ensure_generator(provider)
@@ -284,8 +316,23 @@ class ClinSearchAppService:
 
         # Retrieval and generation see brand names expanded to generic names; the response
         # reports the question exactly as the user asked it.
-        query_embedding = self._embedding_service.embed_query(expand_query(question))
-        response = rag_pipeline.generate_answer(
+        query_embedding = self._embed_cached(question)
+        if effective_mode == "real":
+            with self._real_generation_slot:
+                response = self._generate(rag_pipeline, qid, query_embedding, top_k)
+        else:
+            response = self._generate(rag_pipeline, qid, query_embedding, top_k)
+        self._answer_cache.put(cache_key, response)
+        return response.model_copy(update={"question": question})
+
+    def _generate(
+        self,
+        rag_pipeline: RagPipeline,
+        qid: str,
+        query_embedding: QueryEmbedding,
+        top_k: int,
+    ) -> RagResponse:
+        return rag_pipeline.generate_answer(
             query_id=qid,
             query=query_embedding,
             dense_index=self._dense_index,
@@ -293,7 +340,6 @@ class ClinSearchAppService:
             manifest=self._manifest,
             top_k=top_k,
         )
-        return response.model_copy(update={"question": question})
 
     def get_stats(self) -> ApplicationStats:
         """Return runtime observability statistics without loading neural weights."""
