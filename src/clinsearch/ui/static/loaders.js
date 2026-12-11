@@ -31,7 +31,7 @@
 
   function palette() {
     return {
-      primary: rgb(css('--primary', '#9a3406')),
+      primary: rgb(css('--primary', '#c9480f')),
       green: rgb(css('--helix-b', '#0f9a52')),
       red: rgb(css('--accent', '#c8223f')),
       text: rgb(css('--text', '#0e1424')),
