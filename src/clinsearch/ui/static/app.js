@@ -186,17 +186,47 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // 3. UI State Helpers
+  // Loading animation: one canvas, several switchable styles (see loaders.js).
+  const loaderCanvas = document.getElementById('loader-canvas');
+  const loaderPicker = document.getElementById('loader-picker');
+  const loader = window.ClinLoaders && loaderCanvas ? window.ClinLoaders.create(loaderCanvas) : null;
+
+  function renderLoaderPicker() {
+    if (!loader || !loaderPicker) return;
+    loaderPicker.replaceChildren();
+    window.ClinLoaders.list.forEach(function (item) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'radio');
+      btn.dataset.loader = item.id;
+      btn.textContent = item.label;
+      btn.setAttribute('aria-checked', String(item.id === loader.name));
+      btn.addEventListener('click', function () {
+        loader.use(item.id);
+        loaderPicker.querySelectorAll('button').forEach(function (b) {
+          b.setAttribute('aria-checked', String(b.dataset.loader === loader.name));
+        });
+      });
+      loaderPicker.appendChild(btn);
+    });
+  }
+
   function setBusy(isBusy, message = 'Processing...', kind = 'ask') {
     if (isBusy) {
       spinnerMsg.textContent = message;
       loadingSpinner.dataset.kind = kind;
       loadingSpinner.classList.remove('hidden');
+      if (loader) {
+        loader.start();
+        renderLoaderPicker();
+      }
       errorBanner.classList.add('hidden');
       btnSearch.disabled = true;
       btnAsk.disabled = true;
       loadingSpinner.scrollIntoView({ behavior: smoothBehavior(), block: 'nearest' });
     } else {
       loadingSpinner.classList.add('hidden');
+      if (loader) loader.stop();
       btnSearch.disabled = false;
       btnAsk.disabled = false;
     }

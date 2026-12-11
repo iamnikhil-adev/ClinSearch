@@ -151,6 +151,10 @@
       <section id="feedback-area" class="feedback-area" aria-live="polite">
         <div id="loading-spinner" class="pipeline hidden">
           <p id="spinner-msg" class="pipeline-message">Retrieving and synthesizing evidence</p>
+          <div class="loader-stage">
+            <canvas id="loader-canvas" class="loader-canvas" aria-hidden="true"></canvas>
+            <div class="loader-picker" id="loader-picker" role="radiogroup" aria-label="Loading animation"></div>
+          </div>
           <ol class="pipeline-steps" id="pipeline-steps">
             <li data-stage="retrieve"><span class="pipeline-dot" aria-hidden="true"></span>Lexical and dense retrieval</li>
             <li data-stage="fuse"><span class="pipeline-dot" aria-hidden="true"></span>Rank fusion</li>
@@ -288,6 +292,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/static/effects.js"></script>
+
+  <script src="/static/loaders.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
