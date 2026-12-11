@@ -13,22 +13,13 @@
       try { saved = localStorage.getItem('clinsearch-theme'); } catch (e) { saved = null; }
       var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.setAttribute('data-theme', saved || (dark ? 'dark' : 'light'));
-      // Theme pitch preview: ?palette=notebook|fluoro|riso|litmus, remembered locally.
-      var palettes = ['scrubs', 'notebook', 'fluoro', 'riso', 'litmus'];
-      var palette = new URLSearchParams(location.search).get('palette');
-      try {
-        if (palettes.indexOf(palette) >= 0) localStorage.setItem('clinsearch-palette', palette);
-        else palette = localStorage.getItem('clinsearch-palette');
-      } catch (e) { /* storage unavailable: use the URL value only */ }
-      if (palettes.indexOf(palette) >= 0) document.documentElement.setAttribute('data-palette', palette);
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%230a6b5b%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%23fbe36b%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%232747d6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%233ddc84%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/palettes.css">
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -75,16 +66,6 @@
                 <div><dt>Default answer mode</dt><dd id="mode-text">Not loaded yet</dd></div>
                 <div><dt>Version</dt><dd id="version-text">Not loaded yet</dd></div>
               </dl>
-              <div class="palette-picker">
-                <p id="palette-label">Theme preview</p>
-                <div class="palette-options" role="group" aria-labelledby="palette-label">
-                  <button type="button" class="palette-option" data-palette="scrubs">Scrubs</button>
-                  <button type="button" class="palette-option" data-palette="notebook">Lab Notebook</button>
-                  <button type="button" class="palette-option" data-palette="fluoro">Fluorescence</button>
-                  <button type="button" class="palette-option" data-palette="riso">Riso Zine</button>
-                  <button type="button" class="palette-option" data-palette="litmus">Indicator</button>
-                </div>
-              </div>
             </div>
           </div>
           <button type="button" class="icon-button" id="btn-theme" aria-label="Switch to dark theme">

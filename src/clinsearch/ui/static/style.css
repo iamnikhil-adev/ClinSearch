@@ -1,10 +1,11 @@
 /* ==========================================================================
-   ClinSearch design system: "Scrubs & Highlighter"
-   Surgical-scrub green carries the actions; highlighter yellow marks
-   evidence, the way a reader marks a paper. Cool sage paper in light mode,
-   deep pine in dark mode. Interaction patterns (3D helix, spotlight and tilt
-   cards, blur-in heading, count-up figures) are vanilla ports inspired by
-   React Bits.
+   ClinSearch design system: "Fluorescence"
+   Colours from fluorescence microscopy channels: DAPI blue carries the
+   actions, GFP green marks evidence, mCherry red marks citations. Dark mode
+   is the dark field; light mode is brightfield. IBM Plex Sans, Serif and Mono
+   (Mono for scores and readouts). Score meters use a universal-indicator
+   strip. Interaction patterns (3D helix, spotlight and tilt cards, blur-in
+   heading, count-up figures) are vanilla ports inspired by React Bits.
    ========================================================================== */
 
 :root {
@@ -40,26 +41,26 @@
   --white: #ffffff;
 
   /* Semantic tokens: light (default) */
-  --bg: var(--sage-50);
-  --bg-raised: var(--paper);
-  --bg-sunken: var(--sage-100);
-  --text: var(--ink-900);
-  --text-muted: var(--ink-600);
-  --text-dim: var(--ink-500);
-  --border: var(--sage-200);
-  --border-strong: var(--sage-300);
-  --primary: var(--scrub-600);
-  --primary-hover: var(--scrub-700);
-  --on-primary: var(--white);
-  --accent: var(--marker-700);
-  --highlight: var(--marker-300);
-  --on-highlight: var(--marker-ink);
-  --accent-soft: rgba(245, 208, 40, 0.24);
-  --accent-ring: rgba(212, 170, 0, 0.55);
-  --primary-soft: rgba(10, 107, 91, 0.08);
-  --primary-ring: rgba(10, 107, 91, 0.32);
-  --success: var(--leaf-700);
-  --success-soft: rgba(29, 107, 53, 0.1);
+  --bg: #f4f6fa;
+  --bg-raised: #ffffff;
+  --bg-sunken: #e9edf4;
+  --text: #0e1424;
+  --text-muted: #3c465d;
+  --text-dim: #5b6579;
+  --border: #dde2ec;
+  --border-strong: #c5ccda;
+  --primary: #2747d6;
+  --primary-hover: #1d38b0;
+  --on-primary: #ffffff;
+  --accent: #c8223f;
+  --highlight: #0f8a4a;
+  --on-highlight: #ffffff;
+  --accent-soft: rgba(200, 34, 63, 0.09);
+  --accent-ring: rgba(200, 34, 63, 0.42);
+  --primary-soft: rgba(39, 71, 214, 0.08);
+  --primary-ring: rgba(39, 71, 214, 0.32);
+  --success: #0f8a4a;
+  --success-soft: rgba(15, 138, 74, 0.1);
   --warning: var(--amber-700);
   --warning-soft: rgba(176, 120, 20, 0.1);
   --warning-border: rgba(176, 120, 20, 0.3);
@@ -70,29 +71,30 @@
   --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06);
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 12px 32px -16px hsl(var(--shadow-color) / 0.22);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 28px 60px -28px hsl(var(--shadow-color) / 0.35);
-  --helix-a: #0a6b5b;
-  --helix-b: #e2b900;
+  --helix-a: #2747d6;
+  --helix-b: #0f9a52;
   --helix-weight: 1.7;
+  --score-strip: linear-gradient(90deg, #e0352b, #f08a24, #e2b714, #4cae4f, #1f8fb3, #3a4fb8);
   --helix-strength: 1.35;
-  --skeleton: #e2e9e4;
-  --skeleton-shine: #f3f7f4;
-  --selection: rgba(251, 227, 107, 0.55);
-  --scrim: rgba(241, 245, 242, 0.8);
+  --skeleton: #e4e8f0;
+  --skeleton-shine: #f4f6fa;
+  --selection: rgba(39, 71, 214, 0.16);
+  --scrim: rgba(244, 246, 250, 0.82);
   --sheen: rgba(255, 255, 255, 0.28);
   --kbd-bg: rgba(255, 255, 255, 0.18);
   --mask: #000;
 
   /* Brand mark */
-  --mark-bg: var(--scrub-600);
-  --mark-line: var(--white);
-  --mark-dot: var(--marker-300);
+  --mark-bg: #2747d6;
+  --mark-line: #ffffff;
+  --mark-dot: #3ddc84;
 
   /* Type */
-  --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
-  --font-display: var(--font-serif);
-  --font-reading: var(--font-serif);
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-display: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-reading: 'IBM Plex Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --step--1: 0.875rem;
   --step-0: 1rem;
   --step-1: 1.125rem;
@@ -116,27 +118,28 @@
   --dur-short: 220ms;
   --dur-medium: 420ms;
   --dur-long: 900ms;
+  --glow: 0 0 0 transparent;
 }
 
 [data-theme='dark'] {
-  --bg: var(--pine-950);
-  --bg-raised: var(--pine-900);
-  --bg-sunken: var(--pine-850);
-  --text: #e7f0ec;
-  --text-muted: var(--mint-300);
-  --text-dim: var(--mint-400);
-  --border: var(--pine-800);
-  --border-strong: var(--pine-700);
-  --primary: var(--scrub-300);
-  --primary-hover: var(--scrub-200);
-  --on-primary: var(--pine-950);
-  --accent: var(--marker-300);
-  --accent-soft: rgba(251, 227, 107, 0.13);
-  --accent-ring: rgba(251, 227, 107, 0.45);
-  --primary-soft: rgba(95, 212, 186, 0.1);
-  --primary-ring: rgba(95, 212, 186, 0.4);
-  --success: var(--leaf-300);
-  --success-soft: rgba(127, 220, 150, 0.12);
+  --bg: #05070d;
+  --bg-raised: #0b0f1a;
+  --bg-sunken: #111727;
+  --text: #e9edf7;
+  --text-muted: #a9b3c9;
+  --text-dim: #7c879f;
+  --border: #1a2236;
+  --border-strong: #27324d;
+  --primary: #6f8bff;
+  --primary-hover: #93a8ff;
+  --on-primary: #05070d;
+  --accent: #ff5c7a;
+  --accent-soft: rgba(255, 92, 122, 0.12);
+  --accent-ring: rgba(255, 92, 122, 0.5);
+  --primary-soft: rgba(111, 139, 255, 0.12);
+  --primary-ring: rgba(111, 139, 255, 0.45);
+  --success: #3ddc84;
+  --success-soft: rgba(61, 220, 132, 0.12);
   --warning: var(--amber-300);
   --warning-soft: rgba(243, 189, 92, 0.1);
   --warning-border: rgba(243, 189, 92, 0.3);
@@ -146,17 +149,20 @@
   --shadow-color: 160deg 60% 2%;
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.3), 0 16px 40px -18px hsl(var(--shadow-color) / 0.7);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.3), 0 30px 70px -30px hsl(var(--shadow-color) / 0.9);
-  --helix-a: #5fd4ba;
-  --helix-b: #fbe36b;
+  --helix-a: #6f8bff;
+  --helix-b: #3ddc84;
   --helix-weight: 1;
   --helix-strength: 1;
-  --skeleton: #15292a;
-  --skeleton-shine: #1d3632;
-  --selection: rgba(251, 227, 107, 0.3);
-  --scrim: rgba(8, 19, 16, 0.8);
+  --skeleton: #121a2c;
+  --skeleton-shine: #1a2440;
+  --selection: rgba(111, 139, 255, 0.3);
+  --scrim: rgba(5, 7, 13, 0.82);
   --kbd-bg: rgba(8, 19, 16, 0.14);
-  --mark-bg: var(--scrub-300);
-  --mark-line: var(--pine-950);
+  --mark-bg: #6f8bff;
+  --mark-line: #05070d;
+  --highlight: #3ddc84;
+  --on-highlight: #04170c;
+  --glow: 0 0 18px;
 }
 
 /* ---------- Base ---------- */
@@ -1370,16 +1376,16 @@ textarea {
 .score-meter span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  /* The full indicator strip sits behind; the score reveals its share of it. */
+  background: var(--score-strip);
   border-radius: inherit;
-  transform-origin: left;
-  transform: scaleX(var(--score, 0));
+  clip-path: inset(0 calc((1 - var(--score, 0)) * 100%) 0 0 round 999px);
   animation: meter-in var(--dur-long) var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 70ms + 200ms);
 }
 
 @keyframes meter-in {
-  from { transform: scaleX(0); }
+  from { clip-path: inset(0 100% 0 0 round 999px); }
 }
 
 .evidence-meta {
@@ -1575,6 +1581,42 @@ textarea {
 
 .evidence-card.reveal {
   animation: none;
+}
+
+/* ---------- Fluorescence details ---------- */
+.hero-title {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.panel-header h2,
+.evidence-rail-header h2,
+.how-title,
+.brand-name {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.stat-value,
+.evidence-score,
+.status-list dd {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+[data-theme='dark'] .evidence-badge {
+  box-shadow: var(--glow) rgba(61, 220, 132, 0.45);
+}
+
+[data-theme='dark'] .citation-badge:hover,
+[data-theme='dark'] .citation-badge.is-linked {
+  box-shadow: var(--glow) rgba(255, 92, 122, 0.5);
+}
+
+.citation-badge:hover,
+.citation-badge.is-linked {
+  background: var(--accent);
+  color: var(--bg);
 }
 
 /* ---------- Toast ---------- */
