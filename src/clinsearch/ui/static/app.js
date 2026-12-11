@@ -211,6 +211,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Handoff: the hero helix flies into the loading panel while an answer is
+  // built, and comes back once the loader dissolves.
+  const heroHelix = document.getElementById('helix-canvas');
+  const loaderStage = loaderCanvas ? loaderCanvas.closest('.loader-stage') : null;
+
+  function dockHeroHelix() {
+    if (!effects || !helix || !heroHelix || !loaderStage || heroHelix.classList.contains('is-docked')) return;
+    loaderStage.classList.remove('is-arriving');
+    void loaderStage.offsetWidth; // restart the arrival animation
+    if (effects.flyTo(heroHelix, helix.band(), loaderCanvas, 900)) loaderStage.classList.add('is-arriving');
+    heroHelix.classList.add('is-docked');
+  }
+
+  function undockHeroHelix() {
+    if (!heroHelix || !heroHelix.classList.contains('is-docked')) return;
+    heroHelix.classList.remove('is-docked');
+    if (heroHelix.animate && !(effects && effects.prefersReducedMotion())) {
+      heroHelix.animate([{ opacity: 0 }, {}], { duration: 700, delay: 150, easing: 'ease-out', fill: 'backwards' });
+    }
+  }
+
+  function endLoading() {
+    if (!loadingSpinner.classList.contains('hidden') && effects && loaderCanvas) {
+      effects.dissolve(loaderCanvas, 450);
+    }
+    loadingSpinner.classList.add('hidden');
+    if (loader) loader.stop();
+    undockHeroHelix();
+  }
+
   function setBusy(isBusy, message = 'Processing...', kind = 'ask') {
     if (isBusy) {
       spinnerMsg.textContent = message;
@@ -220,13 +250,13 @@ document.addEventListener('DOMContentLoaded', () => {
         loader.start();
         renderLoaderPicker();
       }
+      dockHeroHelix();
       errorBanner.classList.add('hidden');
       btnSearch.disabled = true;
       btnAsk.disabled = true;
       loadingSpinner.scrollIntoView({ behavior: smoothBehavior(), block: 'nearest' });
     } else {
-      loadingSpinner.classList.add('hidden');
-      if (loader) loader.stop();
+      endLoading();
       btnSearch.disabled = false;
       btnAsk.disabled = false;
     }
@@ -410,7 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function revealResults(searchOnly) {
     // Hide the loader first so the scroll target does not move after scrolling
-    loadingSpinner.classList.add('hidden');
+    endLoading();
     resultsWorkspace.classList.toggle('search-only', searchOnly);
     resultsWorkspace.classList.remove('hidden');
     // Clamping is measured only once the cards are laid out

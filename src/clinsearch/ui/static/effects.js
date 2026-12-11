@@ -217,6 +217,13 @@
         if (reduceMotion.matches) renderStill();
         else wake();
       },
+      // The horizontal band (in CSS px, relative to the canvas) the helix is drawn in.
+      band: function () {
+        const narrow = width < 700;
+        const cy = narrow ? 64 : height - 78;
+        const half = narrow ? 64 : 90;
+        return { top: Math.max(0, cy - half), height: Math.min(height, half * 2) };
+      },
       // Takes the page's scroll offset in pixels. Reduced motion keeps the still frame.
       setScroll: function (scrollY) {
         scrollTarget = (scrollY / SCROLL_PER_TURN) * Math.PI * 2;
@@ -382,7 +389,64 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Handoff: a snapshot of part of a canvas flies to another element and
+  // dissolves, so one animation appears to travel into another place.
+  // The ghost is positioned in page coordinates so scrolling during the
+  // flight does not throw it off.
+  // ---------------------------------------------------------------------------
+  function snapshot(canvas, crop) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / Math.max(1, rect.width);
+    const sy = canvas.height / Math.max(1, rect.height);
+    const top = crop ? crop.top : 0;
+    const height = crop ? crop.height : rect.height;
+    const ghost = document.createElement('canvas');
+    ghost.className = 'handoff-ghost';
+    ghost.width = Math.max(1, Math.round(rect.width * sx));
+    ghost.height = Math.max(1, Math.round(height * sy));
+    ghost.getContext('2d').drawImage(canvas, 0, top * sy, ghost.width, ghost.height, 0, 0, ghost.width, ghost.height);
+    ghost.style.left = rect.left + window.scrollX + 'px';
+    ghost.style.top = rect.top + top + window.scrollY + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = height + 'px';
+    return ghost;
+  }
+
+  function flyTo(canvas, crop, target, duration) {
+    if (reduceMotion.matches || !canvas || !target || !canvas.animate) return null;
+    const ghost = snapshot(canvas, crop);
+    document.body.appendChild(ghost);
+    const from = ghost.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const dx = to.left - from.left;
+    const dy = to.top - from.top;
+    const scaleX = to.width / Math.max(1, from.width);
+    const scaleY = to.height / Math.max(1, from.height);
+    const anim = ghost.animate([
+      { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.55 + 'px, ' + (dy * 0.45 - 24) + 'px) scale(' + (1 + (scaleX - 1) * 0.6) + ', ' + (1 + (scaleY - 1) * 0.6) + ')', opacity: 1, offset: 0.55 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scaleX + ', ' + scaleY + ')', opacity: 0 },
+    ], { duration: duration || 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    anim.finished.then(function () { ghost.remove(); }, function () { ghost.remove(); });
+    return anim;
+  }
+
+  function dissolve(canvas, duration) {
+    if (reduceMotion.matches || !canvas || !canvas.animate || !canvas.offsetWidth) return null;
+    const ghost = snapshot(canvas, null);
+    document.body.appendChild(ghost);
+    const anim = ghost.animate([
+      { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' },
+      { opacity: 0, transform: 'scale(0.96)', filter: 'blur(6px)' },
+    ], { duration: duration || 450, easing: 'ease-out', fill: 'forwards' });
+    anim.finished.then(function () { ghost.remove(); }, function () { ghost.remove(); });
+    return anim;
+  }
+
   window.ClinEffects = {
+    flyTo: flyTo,
+    dissolve: dissolve,
     initHelix: initHelix,
     initTilt: initTilt,
     initScroll: initScroll,

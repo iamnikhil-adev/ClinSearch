@@ -76,5 +76,9 @@ def test_serve_loading_animations(test_index_environment: dict[str, Any]) -> Non
     assert js_res.status_code == 200
     assert "ClinLoaders" in js_res.text
     assert "prefers-reduced-motion" in js_res.text
+    effects_res = client.get("/static/effects.js")
+    assert "flyTo" in effects_res.text
+    assert "dockHeroHelix" in client.get("/static/app.js").text
+
     for loader_id in ("helices", "flow", "pulse", "centrifuge", "mitosis", "neurons", "plate"):
         assert f"{loader_id}:" in js_res.text

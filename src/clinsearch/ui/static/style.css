@@ -488,6 +488,30 @@ textarea {
   mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
 }
 
+/* While an answer loads, the hero helix has flown into the loading panel. */
+.helix.is-docked {
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+
+.handoff-ghost {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+
+.loader-stage.is-arriving .loader-canvas {
+  animation: loader-arrive 520ms var(--ease-out) 420ms both;
+}
+
+@keyframes loader-arrive {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
 /* The hero copy drifts up and softens as the page scrolls past it. */
 .hero-title,
 .hero-lede {
