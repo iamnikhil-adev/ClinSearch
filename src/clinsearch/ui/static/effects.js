@@ -2,7 +2,9 @@
  * ClinSearch visual effects (vanilla ES6, no dependencies).
  *
  * Small ports of interaction patterns popularised by React Bits:
- *  - Threads: a field of flowing lines behind the hero that bends around the pointer.
+ *  - Helix: a 3D DNA double helix behind the hero that the pointer and scroll turn.
+ *  - TiltCard: cards that lean toward the pointer in 3D.
+ *  - Scroll reveal, reading progress and scroll-linked sections.
  *  - BlurText: a heading that resolves word by word on first load.
  *  - SpotlightCard: a soft light that follows the pointer inside a card.
  *  - CountUp: figures that count up to their value when they appear.
@@ -16,28 +18,6 @@
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : { matches: false, addEventListener: function () {} };
 
-  // ---------------------------------------------------------------------------
-  // Value noise (deterministic, cheap) used to drive the thread field.
-  // ---------------------------------------------------------------------------
-  function hash(n) {
-    const s = Math.sin(n * 127.1) * 43758.5453123;
-    return s - Math.floor(s);
-  }
-
-  function noise2(x, y) {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const xf = x - xi;
-    const yf = y - yi;
-    const u = xf * xf * (3 - 2 * xf);
-    const v = yf * yf * (3 - 2 * yf);
-    const a = hash(xi + yi * 57);
-    const b = hash(xi + 1 + yi * 57);
-    const c = hash(xi + (yi + 1) * 57);
-    const d = hash(xi + 1 + (yi + 1) * 57);
-    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
-  }
-
   function readColor(name, fallback) {
     const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     return value || fallback;
@@ -50,32 +30,36 @@
     return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
   }
 
+  function rgba(c, a) {
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')';
+  }
+
   // ---------------------------------------------------------------------------
-  // Threads
+  // Helix: a DNA double helix drawn in 3D (perspective-projected canvas 2D).
+  // It turns slowly, the pointer tilts it, and scrolling turns it a little more.
   // ---------------------------------------------------------------------------
-  function initThreads(canvas) {
+  function initHelix(canvas) {
     if (!canvas || !canvas.getContext) return null;
     const ctx = canvas.getContext('2d');
-    const LINE_COUNT = 26;
-    const pointer = { x: -9999, y: -9999, tx: -9999, ty: -9999, strength: 0, target: 0 };
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     let width = 0;
     let height = 0;
-    let dpr = 1;
     let raf = 0;
     let visible = true;
+    let scrollTurn = 0;
     let start = performance.now();
-    let colors = { a: [58, 46, 140], b: [217, 70, 122] };
+    let colors = { a: [10, 107, 91], b: [226, 185, 0] };
 
     function refreshColors() {
       colors = {
-        a: hexToRgb(readColor('--thread-a', '#3a2e8c')),
-        b: hexToRgb(readColor('--thread-b', '#d9467a')),
+        a: hexToRgb(readColor('--helix-a', '#0a6b5b')),
+        b: hexToRgb(readColor('--helix-b', '#e2b900')),
       };
     }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = rect.width;
       height = rect.height;
       canvas.width = Math.round(width * dpr);
@@ -83,59 +67,82 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    function project(x, y, z, tiltX, tiltY, cx, cy, focal) {
+      // Rotate around the x axis (pointer y), then the y axis (pointer x).
+      let y1 = y * Math.cos(tiltX) - z * Math.sin(tiltX);
+      let z1 = y * Math.sin(tiltX) + z * Math.cos(tiltX);
+      let x2 = x * Math.cos(tiltY) + z1 * Math.sin(tiltY);
+      let z2 = -x * Math.sin(tiltY) + z1 * Math.cos(tiltY);
+      const scale = focal / (focal + z2);
+      return { x: cx + x2 * scale, y: cy + y1 * scale, z: z2, s: scale };
+    }
+
     function draw(now) {
       const t = (now - start) / 1000;
-      const intro = Math.min(1, t / 1.6);
+      const intro = Math.min(1, t / 1.8);
       const introEase = 1 - Math.pow(1 - intro, 3);
-
-      pointer.x += (pointer.tx - pointer.x) * 0.12;
-      pointer.y += (pointer.ty - pointer.y) * 0.12;
-      pointer.strength += (pointer.target - pointer.strength) * 0.06;
+      pointer.x += (pointer.tx - pointer.x) * 0.06;
+      pointer.y += (pointer.ty - pointer.y) * 0.06;
 
       ctx.clearRect(0, 0, width, height);
-      ctx.lineWidth = 1.1;
-      const top = height * 0.12;
-      const band = height * 0.62;
-      const step = Math.max(6, width / 160);
+      const narrow = width < 700;
+      const radius = narrow ? 30 : 44;
+      const length = width * 1.08;
+      const turns = narrow ? 2.6 : Math.max(3, width / 260);
+      const steps = narrow ? 150 : 260;
+      const cx = width / 2;
+      const cy = narrow ? 64 : height - 78;
+      const focal = 900;
+      const tiltX = 0.28 + pointer.y * 0.5;
+      const tiltY = pointer.x * 0.22;
+      const phase = t * 0.5 + scrollTurn;
+      const fadeScale = narrow ? 0.85 : 1;
 
-      for (let i = 0; i < LINE_COUNT; i++) {
-        const p = i / (LINE_COUNT - 1);
-        const baseY = top + band * p;
-        const mix = p;
-        const r = Math.round(colors.a[0] + (colors.b[0] - colors.a[0]) * mix);
-        const g = Math.round(colors.a[1] + (colors.b[1] - colors.a[1]) * mix);
-        const b = Math.round(colors.a[2] + (colors.b[2] - colors.a[2]) * mix);
-        const alpha = (0.07 + 0.16 * Math.sin(Math.PI * p)) * introEase;
-        ctx.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(3) + ')';
-        ctx.beginPath();
-        const reveal = width * introEase;
-        for (let x = 0; x <= reveal + step; x += step) {
-          const nx = x / width;
-          const amp = 26 + 34 * Math.sin(Math.PI * nx);
-          let y = baseY
-            + noise2(nx * 2.4 + t * 0.12, i * 0.21 + t * 0.05) * amp
-            + Math.sin(nx * 6.2 + t * 0.6 + i * 0.35) * 5;
-          const dx = x - pointer.x;
-          const dy = y - pointer.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          const radius = 150;
-          if (dist < radius && pointer.strength > 0.01) {
-            const push = (1 - dist / radius);
-            y += (dy >= 0 ? 1 : -1) * push * push * 42 * pointer.strength;
-          }
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
+      const strandA = [];
+      const strandB = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = (u - 0.5) * length;
+        const theta = u * turns * Math.PI * 2 + phase;
+        strandA.push(project(x, Math.cos(theta) * radius, Math.sin(theta) * radius, tiltX, tiltY, cx, cy, focal));
+        strandB.push(project(x, Math.cos(theta + Math.PI) * radius, Math.sin(theta + Math.PI) * radius, tiltX, tiltY, cx, cy, focal));
       }
+      const visibleSteps = Math.floor(steps * introEase);
+      const items = [];
+      for (let i = 0; i < visibleSteps; i++) {
+        const u = i / steps;
+        const edge = Math.pow(Math.sin(Math.PI * u), 0.6);
+        items.push({ kind: 'seg', a: strandA[i], b: strandA[i + 1], edge: edge, z: (strandA[i].z + strandA[i + 1].z) / 2 });
+        items.push({ kind: 'seg', a: strandB[i], b: strandB[i + 1], edge: edge, z: (strandB[i].z + strandB[i + 1].z) / 2 });
+        if (i % 6 === 0) items.push({ kind: 'rung', a: strandA[i], b: strandB[i], edge: edge, z: (strandA[i].z + strandB[i].z) / 2 });
+      }
+      items.sort(function (m, n) { return n.z - m.z; });
+
+      items.forEach(function (it) {
+        const depth = Math.max(0.1, Math.min(1, 0.55 - it.z / (radius * 2.4)));
+        if (it.kind === 'seg') {
+          ctx.lineCap = 'round';
+          ctx.lineWidth = (narrow ? 2.2 : 3.2) * it.a.s * (0.55 + depth * 0.6);
+          ctx.strokeStyle = rgba(colors.a, (0.12 + 0.62 * depth) * it.edge * fadeScale);
+          ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.stroke();
+          return;
+        }
+        const alpha = (0.1 + 0.5 * depth) * it.edge * fadeScale;
+        const mx = (it.a.x + it.b.x) / 2;
+        const my = (it.a.y + it.b.y) / 2;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = (narrow ? 1.6 : 2.2) * (it.a.s + it.b.s) / 2;
+        ctx.strokeStyle = rgba(colors.a, alpha);
+        ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.strokeStyle = rgba(colors.b, Math.min(1, alpha * 1.5));
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(it.b.x, it.b.y); ctx.stroke();
+      });
     }
 
     function loop(now) {
       raf = 0;
       draw(now);
-      if (!reduceMotion.matches && visible && !document.hidden) {
-        raf = requestAnimationFrame(loop);
-      }
+      if (!reduceMotion.matches && visible && !document.hidden) raf = requestAnimationFrame(loop);
     }
 
     function wake() {
@@ -149,27 +156,19 @@
 
     resize();
     refreshColors();
-    if (reduceMotion.matches) {
-      renderStill();
-    } else {
-      wake();
-    }
+    if (reduceMotion.matches) renderStill();
+    else wake();
 
     const hero = canvas.parentElement;
     hero.addEventListener('pointermove', function (e) {
-      const rect = canvas.getBoundingClientRect();
-      pointer.tx = e.clientX - rect.left;
-      pointer.ty = e.clientY - rect.top;
-      if (pointer.x < -1000) {
-        pointer.x = pointer.tx;
-        pointer.y = pointer.ty;
-      }
-      pointer.target = 1;
+      const rect = hero.getBoundingClientRect();
+      pointer.tx = (e.clientX - rect.left) / rect.width - 0.5;
+      pointer.ty = (e.clientY - rect.top) / rect.height - 0.5;
     });
     hero.addEventListener('pointerleave', function () {
-      pointer.target = 0;
+      pointer.tx = 0;
+      pointer.ty = 0;
     });
-
     window.addEventListener('resize', function () {
       resize();
       if (reduceMotion.matches) renderStill();
@@ -195,6 +194,9 @@
         refreshColors();
         if (reduceMotion.matches) renderStill();
         else wake();
+      },
+      setScroll: function (progress) {
+        scrollTurn = progress * Math.PI * 1.5;
       },
     };
   }
@@ -265,8 +267,102 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------------------------------------------------------------------------
+  // TiltCard: cards lean a few degrees toward the pointer (3D perspective).
+  // ---------------------------------------------------------------------------
+  function initTilt(container, selector, maxDeg) {
+    if (!container || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const limit = maxDeg || 4;
+    container.addEventListener('pointermove', function (e) {
+      if (reduceMotion.matches) return;
+      const card = e.target.closest(selector);
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width - 0.5;
+      const py = (e.clientY - rect.top) / rect.height - 0.5;
+      card.style.setProperty('--ry', (px * limit * 2).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', (-py * limit * 2).toFixed(2) + 'deg');
+    });
+    container.addEventListener('pointerout', function (e) {
+      const card = e.target.closest(selector);
+      if (card && !card.contains(e.relatedTarget)) {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scroll: reveal-on-scroll, top bar state, reading progress, hero parallax,
+  // and a progress value for scroll-linked sections. One rAF-throttled handler.
+  // ---------------------------------------------------------------------------
+  function initScroll(options) {
+    const root = document.documentElement;
+    const topbar = options.topbar;
+    const hero = options.hero;
+    const helix = options.helix;
+    const linked = Array.prototype.slice.call(document.querySelectorAll('[data-scroll-progress]'));
+    let ticking = false;
+
+    function update() {
+      ticking = false;
+      const y = window.scrollY;
+      const max = Math.max(1, root.scrollHeight - window.innerHeight);
+      if (topbar) topbar.classList.toggle('is-scrolled', y > 8);
+      root.style.setProperty('--page-progress', (y / max).toFixed(4));
+      if (hero) {
+        const h = hero.offsetHeight || 1;
+        const p = Math.min(1, Math.max(0, y / h));
+        root.style.setProperty('--hero-progress', p.toFixed(4));
+        if (helix) helix.setScroll(p);
+      }
+      linked.forEach(function (el) {
+        const rect = el.getBoundingClientRect();
+        const span = rect.height + window.innerHeight * 0.4;
+        const p = Math.min(1, Math.max(0, (window.innerHeight * 0.85 - rect.top) / span));
+        el.style.setProperty('--progress', p.toFixed(4));
+      });
+    }
+
+    function onScroll() {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+    return { update: update };
+  }
+
+  // Elements start visible; JS opts them into the reveal only when it can run it.
+  function observeReveal(elements) {
+    if (!('IntersectionObserver' in window) || reduceMotion.matches) return;
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          const el = entry.target;
+          el.classList.add('is-visible');
+          io.unobserve(el);
+          // Hand the element back to its normal styles once the entrance is over.
+          setTimeout(function () { el.classList.remove('reveal', 'is-visible'); }, 1600);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    Array.prototype.forEach.call(elements, function (el) {
+      if (el.classList.contains('is-visible')) return;
+      el.classList.add('reveal');
+      io.observe(el);
+    });
+  }
+
   window.ClinEffects = {
-    initThreads: initThreads,
+    initHelix: initHelix,
+    initTilt: initTilt,
+    initScroll: initScroll,
+    observeReveal: observeReveal,
     initBlurText: initBlurText,
     initSpotlight: initSpotlight,
     countUp: countUp,

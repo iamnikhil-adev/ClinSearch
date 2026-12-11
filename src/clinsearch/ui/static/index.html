@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%233a2e8c%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%23ff7aa8%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%230a6b5b%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%23fbe36b%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -38,7 +38,7 @@
 
   <div class="app-layout">
     <!-- Top bar -->
-    <header class="topbar">
+    <header class="topbar" id="topbar">
       <div class="topbar-inner">
         <a class="brand" href="/" aria-label="ClinSearch home">
           <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -74,12 +74,13 @@
           </button>
         </div>
       </div>
+      <span class="scroll-progress" aria-hidden="true"></span>
     </header>
 
     <main class="main-content">
       <!-- Hero and query composer -->
       <section class="hero" aria-labelledby="hero-title">
-        <canvas class="threads" id="threads-canvas" aria-hidden="true"></canvas>
+        <canvas class="helix" id="helix-canvas" aria-hidden="true"></canvas>
         <div class="hero-inner">
           <h1 id="hero-title" class="hero-title" data-blur-text>Ask the literature. Read the evidence.</h1>
           <p class="hero-lede">Hybrid search over PubMed abstracts, reranked with MedCPT, with every claim traced to the passage that supports it.</p>
@@ -245,6 +246,37 @@
           </div>
           <div id="evidence-cards-container" class="evidence-list"></div>
         </aside>
+      </section>
+
+      <!-- How it works: a real four-stage sequence, drawn as you scroll -->
+      <section class="how" id="how-it-works" aria-labelledby="how-title" data-scroll-progress>
+        <div class="how-inner">
+          <h2 id="how-title" class="how-title">How an answer is built</h2>
+          <p class="how-lede">Four stages run on every question. Each one is visible in the results, so you can check the work.</p>
+          <div class="how-track" aria-hidden="true"><span class="how-track-fill"></span></div>
+          <ol class="how-steps">
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">1</span>
+              <h3>Retrieve</h3>
+              <p>BM25 keyword search and MedCPT dense embeddings each pull candidate passages from the PubMed index.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">2</span>
+              <h3>Fuse</h3>
+              <p>Reciprocal rank fusion merges the two lists, so a passage either method finds can rise to the top.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">3</span>
+              <h3>Rerank</h3>
+              <p>The MedCPT cross-encoder reads each candidate against your question and orders them again.</p>
+            </li>
+            <li class="how-step">
+              <span class="how-num" aria-hidden="true">4</span>
+              <h3>Ground</h3>
+              <p>The answer cites passages as E1, E2 and so on. Every claim is checked against what it cites, and ClinSearch holds back when the evidence is thin.</p>
+            </li>
+          </ol>
+        </div>
       </section>
     </main>
 

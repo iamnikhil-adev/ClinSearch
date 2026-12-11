@@ -1,77 +1,89 @@
 /* ==========================================================================
-   ClinSearch design system: "Stain"
-   A palette taken from H&E histology: hematoxylin violet carries the
-   actions, eosin pink marks evidence and citations, on slide-glass white.
-   Interaction patterns (thread field, spotlight cards, blur-in heading,
-   count-up figures) are vanilla ports inspired by React Bits.
+   ClinSearch design system: "Scrubs & Highlighter"
+   Surgical-scrub green carries the actions; highlighter yellow marks
+   evidence, the way a reader marks a paper. Cool sage paper in light mode,
+   deep pine in dark mode. Interaction patterns (3D helix, spotlight and tilt
+   cards, blur-in heading, count-up figures) are vanilla ports inspired by
+   React Bits.
    ========================================================================== */
 
 :root {
   /* Raw palette */
-  --glass-50: #f6f5fa;
-  --glass-100: #eeecf5;
-  --glass-200: #e1deec;
-  --white: #ffffff;
-  --hema-950: #15112b;
-  --hema-900: #1b1634;
-  --hema-850: #211b3d;
-  --hema-800: #2c2650;
-  --hema-700: #3a2e8c;
-  --hema-600: #4a3cad;
-  --hema-300: #b1a6ff;
-  --hema-200: #cfc8ff;
-  --slate-600: #4c4767;
-  --slate-500: #625d7f;
-  --slate-300: #b6b1cf;
-  --slate-400: #908baf;
-  --eosin-600: #c2306a;
-  --eosin-500: #d9467a;
-  --eosin-300: #ff86b0;
-  --leaf-700: #17755a;
-  --leaf-300: #5fd3a8;
+  --sage-50: #f1f5f2;
+  --sage-100: #e5ece7;
+  --sage-200: #d3ddd6;
+  --sage-300: #bccac1;
+  --paper: #fbfcfb;
+  --pine-950: #081310;
+  --pine-900: #0d1c18;
+  --pine-850: #122521;
+  --pine-800: #1b332d;
+  --pine-700: #284840;
+  --ink-900: #0e211d;
+  --ink-600: #3c514b;
+  --ink-500: #566a64;
+  --mint-300: #a6c3b9;
+  --mint-400: #7f978f;
+  --scrub-700: #08574a;
+  --scrub-600: #0a6b5b;
+  --scrub-300: #5fd4ba;
+  --scrub-200: #94e6d3;
+  --marker-300: #fbe36b;
+  --marker-ink: #2a2300;
+  --marker-700: #7a5c00;
+  --leaf-700: #1d6b35;
+  --leaf-300: #7fdc96;
   --amber-700: #8a5600;
   --amber-300: #f3bd5c;
   --red-700: #b0243d;
   --red-300: #ff8f9f;
+  --white: #ffffff;
 
   /* Semantic tokens: light (default) */
-  --bg: var(--glass-50);
-  --bg-raised: var(--white);
-  --bg-sunken: var(--glass-100);
-  --text: var(--hema-900);
-  --text-muted: var(--slate-600);
-  --text-dim: var(--slate-500);
-  --border: var(--glass-200);
-  --border-strong: #cdc8dd;
-  --primary: var(--hema-700);
-  --primary-hover: var(--hema-600);
+  --bg: var(--sage-50);
+  --bg-raised: var(--paper);
+  --bg-sunken: var(--sage-100);
+  --text: var(--ink-900);
+  --text-muted: var(--ink-600);
+  --text-dim: var(--ink-500);
+  --border: var(--sage-200);
+  --border-strong: var(--sage-300);
+  --primary: var(--scrub-600);
+  --primary-hover: var(--scrub-700);
   --on-primary: var(--white);
-  --accent: var(--eosin-600);
-  --accent-soft: rgba(194, 48, 106, 0.1);
-  --accent-ring: rgba(194, 48, 106, 0.38);
-  --primary-soft: rgba(58, 46, 140, 0.08);
-  --primary-ring: rgba(58, 46, 140, 0.3);
+  --accent: var(--marker-700);
+  --highlight: var(--marker-300);
+  --on-highlight: var(--marker-ink);
+  --accent-soft: rgba(245, 208, 40, 0.24);
+  --accent-ring: rgba(212, 170, 0, 0.55);
+  --primary-soft: rgba(10, 107, 91, 0.08);
+  --primary-ring: rgba(10, 107, 91, 0.32);
   --success: var(--leaf-700);
-  --success-soft: rgba(23, 117, 90, 0.1);
+  --success-soft: rgba(29, 107, 53, 0.1);
   --warning: var(--amber-700);
   --warning-soft: rgba(176, 120, 20, 0.1);
   --warning-border: rgba(176, 120, 20, 0.3);
   --error: var(--red-700);
   --error-soft: rgba(176, 36, 61, 0.08);
   --error-border: rgba(176, 36, 61, 0.28);
-  --shadow-color: 250deg 30% 30%;
+  --shadow-color: 160deg 25% 20%;
   --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06);
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 12px 32px -16px hsl(var(--shadow-color) / 0.22);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 28px 60px -28px hsl(var(--shadow-color) / 0.35);
-  --thread-a: #3a2e8c;
-  --thread-b: #d9467a;
-  --skeleton: #e7e4f0;
-  --skeleton-shine: #f6f5fa;
-  --selection: rgba(217, 70, 122, 0.2);
-  --scrim: rgba(246, 245, 250, 0.78);
+  --helix-a: #0a6b5b;
+  --helix-b: #e2b900;
+  --skeleton: #e2e9e4;
+  --skeleton-shine: #f3f7f4;
+  --selection: rgba(251, 227, 107, 0.55);
+  --scrim: rgba(241, 245, 242, 0.8);
   --sheen: rgba(255, 255, 255, 0.28);
-  --kbd-bg: rgba(255, 255, 255, 0.16);
+  --kbd-bg: rgba(255, 255, 255, 0.18);
   --mask: #000;
+
+  /* Brand mark */
+  --mark-bg: var(--scrub-600);
+  --mark-line: var(--white);
+  --mark-dot: var(--marker-300);
 
   /* Type */
   --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -103,40 +115,42 @@
 }
 
 [data-theme='dark'] {
-  --bg: var(--hema-950);
-  --bg-raised: var(--hema-900);
-  --bg-sunken: var(--hema-850);
-  --text: #efedfa;
-  --text-muted: var(--slate-300);
-  --text-dim: var(--slate-400);
-  --border: var(--hema-800);
-  --border-strong: #3b3463;
-  --primary: var(--hema-300);
-  --primary-hover: var(--hema-200);
-  --on-primary: var(--hema-950);
-  --accent: var(--eosin-300);
-  --accent-soft: rgba(255, 134, 176, 0.12);
-  --accent-ring: rgba(255, 134, 176, 0.45);
-  --primary-soft: rgba(177, 166, 255, 0.1);
-  --primary-ring: rgba(177, 166, 255, 0.4);
+  --bg: var(--pine-950);
+  --bg-raised: var(--pine-900);
+  --bg-sunken: var(--pine-850);
+  --text: #e7f0ec;
+  --text-muted: var(--mint-300);
+  --text-dim: var(--mint-400);
+  --border: var(--pine-800);
+  --border-strong: var(--pine-700);
+  --primary: var(--scrub-300);
+  --primary-hover: var(--scrub-200);
+  --on-primary: var(--pine-950);
+  --accent: var(--marker-300);
+  --accent-soft: rgba(251, 227, 107, 0.13);
+  --accent-ring: rgba(251, 227, 107, 0.45);
+  --primary-soft: rgba(95, 212, 186, 0.1);
+  --primary-ring: rgba(95, 212, 186, 0.4);
   --success: var(--leaf-300);
-  --success-soft: rgba(95, 211, 168, 0.12);
+  --success-soft: rgba(127, 220, 150, 0.12);
   --warning: var(--amber-300);
   --warning-soft: rgba(243, 189, 92, 0.1);
   --warning-border: rgba(243, 189, 92, 0.3);
   --error: var(--red-300);
   --error-soft: rgba(255, 143, 159, 0.09);
   --error-border: rgba(255, 143, 159, 0.3);
-  --shadow-color: 250deg 60% 3%;
+  --shadow-color: 160deg 60% 2%;
   --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.3), 0 16px 40px -18px hsl(var(--shadow-color) / 0.7);
   --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.3), 0 30px 70px -30px hsl(var(--shadow-color) / 0.9);
-  --thread-a: #8f80ff;
-  --thread-b: #ff86b0;
-  --skeleton: #241e44;
-  --skeleton-shine: #2f2856;
-  --selection: rgba(255, 134, 176, 0.28);
-  --scrim: rgba(21, 17, 43, 0.78);
-  --kbd-bg: rgba(21, 17, 43, 0.12);
+  --helix-a: #5fd4ba;
+  --helix-b: #fbe36b;
+  --skeleton: #15292a;
+  --skeleton-shine: #1d3632;
+  --selection: rgba(251, 227, 107, 0.3);
+  --scrim: rgba(8, 19, 16, 0.8);
+  --kbd-bg: rgba(8, 19, 16, 0.14);
+  --mark-bg: var(--scrub-300);
+  --mark-line: var(--pine-950);
 }
 
 /* ---------- Base ---------- */
@@ -243,6 +257,25 @@ textarea {
   border-bottom: 1px solid var(--border);
 }
 
+.topbar {
+  transition: box-shadow var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+
+.topbar.is-scrolled {
+  box-shadow: var(--shadow-md);
+}
+
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--primary);
+  transform-origin: left;
+  transform: scaleX(var(--page-progress, 0));
+}
+
 .topbar-inner {
   max-width: var(--container);
   margin: 0 auto;
@@ -268,18 +301,18 @@ textarea {
 }
 
 .brand-mark-bg {
-  fill: var(--hema-700);
+  fill: var(--mark-bg);
 }
 
 .brand-mark-ring {
   fill: none;
-  stroke: var(--white);
+  stroke: var(--mark-line);
   stroke-width: 2.6;
   stroke-linecap: round;
 }
 
 .brand-mark-dot {
-  fill: var(--eosin-300);
+  fill: var(--mark-dot);
 }
 
 .brand-name {
@@ -425,19 +458,27 @@ textarea {
 .hero {
   position: relative;
   isolation: isolate;
-  padding: clamp(2.5rem, 1.5rem + 5vw, 5.5rem) var(--gutter) clamp(2rem, 1rem + 3vw, 3.5rem);
+  padding: clamp(2.5rem, 1.5rem + 5vw, 5rem) var(--gutter) 10.5rem;
 }
 
-.threads {
+.helix {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.9;
-  -webkit-mask-image: linear-gradient(180deg, var(--mask) 0%, var(--mask) 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, var(--mask) 0%, var(--mask) 55%, transparent 100%);
+  opacity: calc(1 - var(--hero-progress, 0) * 0.9);
+  transform: translateY(calc(var(--hero-progress, 0) * 90px));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--mask) 12%, var(--mask) 88%, transparent 100%);
+}
+
+/* The hero copy drifts up and softens as the page scrolls past it. */
+.hero-title,
+.hero-lede {
+  transform: translateY(calc(var(--hero-progress, 0) * -40px));
+  opacity: calc(1 - var(--hero-progress, 0) * 0.6);
 }
 
 .hero-inner {
@@ -515,7 +556,7 @@ textarea {
   font-size: var(--step-1);
   line-height: 1.5;
   color: var(--text);
-  caret-color: var(--accent);
+  caret-color: var(--primary);
 }
 
 .composer textarea::placeholder {
@@ -740,7 +781,7 @@ textarea {
 
 .safety-note .icon {
   margin-top: 0.2em;
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .safety-note strong {
@@ -821,7 +862,7 @@ textarea {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--primary);
   flex: none;
 }
 
@@ -1063,8 +1104,8 @@ textarea {
 
 .citation-badge:hover,
 .citation-badge.is-linked {
-  background: var(--accent);
-  color: var(--bg-raised);
+  background: var(--highlight);
+  color: var(--on-highlight);
   transform: translateY(-1px);
 }
 
@@ -1246,7 +1287,11 @@ textarea {
   flex: none;
   min-width: 0;
   overflow: hidden;
-  animation: card-in var(--dur-medium) var(--ease-out) both;
+  --rx: 0deg;
+  --ry: 0deg;
+  --lx: 0px;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateX(var(--lx));
+  animation: card-in var(--dur-medium) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 70ms);
   transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
 }
@@ -1269,8 +1314,8 @@ textarea {
 
 .evidence-card.is-linked {
   --spot: 1;
+  --lx: -3px;
   border-color: var(--accent-ring);
-  transform: translateX(-3px);
 }
 
 @keyframes card-in {
@@ -1290,8 +1335,8 @@ textarea {
   align-items: center;
   padding: 0.1rem 0.5rem;
   border-radius: var(--radius-xs);
-  background: var(--accent);
-  color: var(--bg-raised);
+  background: var(--highlight);
+  color: var(--on-highlight);
   font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1387,7 +1432,7 @@ textarea {
   text-underline-offset: 0.2em;
 }
 
-/* Citation click: the card rings in eosin while it scrolls into view. */
+/* Citation click: the card rings in highlighter yellow while it scrolls into view. */
 .evidence-card.pulse-highlight {
   border-color: var(--accent);
   animation: pulse-ring 1.8s var(--ease-out);
@@ -1405,6 +1450,123 @@ textarea {
   border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: var(--step--1);
+}
+
+/* ---------- How it works (scroll-linked) ---------- */
+.how {
+  --progress: 0;
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: clamp(3rem, 2rem + 4vw, 6rem) var(--gutter) clamp(3rem, 2rem + 3vw, 5rem);
+}
+
+.how-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  max-width: 20ch;
+}
+
+.how-lede {
+  margin-top: 0.75rem;
+  max-width: 54ch;
+  color: var(--text-muted);
+  font-size: var(--step-1);
+}
+
+.how-track {
+  position: relative;
+  height: 2px;
+  margin: 2.5rem 0 1.25rem;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.how-track-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--primary), var(--helix-b));
+  transform-origin: left;
+  transform: scaleX(var(--progress));
+}
+
+.how-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  perspective: 1000px;
+}
+
+.how-step {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  padding: 1.25rem 1.25rem 1.4rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+
+.how-step:hover {
+  box-shadow: var(--shadow-lg);
+  border-color: var(--border-strong);
+}
+
+.how-step:nth-child(2) { --i: 1; }
+.how-step:nth-child(3) { --i: 2; }
+.how-step:nth-child(4) { --i: 3; }
+
+.how-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.9rem;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.how-step h3 {
+  font-size: var(--step-1);
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.how-step p {
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+/* Scroll reveal: elements tip up out of the page in 3D. JS adds .reveal only
+   when it can also run the observer, so content is visible without it. */
+.reveal {
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 110ms);
+}
+
+.reveal:not(.is-visible) {
+  transform: perspective(900px) rotateX(24deg) translateY(36px) scale(0.97);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+}
+
+.evidence-card.reveal {
+  animation: none;
 }
 
 /* ---------- Toast ---------- */
@@ -1471,12 +1633,18 @@ textarea {
     border-top: 1px solid var(--border);
   }
 
-  .pipeline-steps {
+  .pipeline-steps,
+  .how-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
+  .hero {
+    padding-top: 8.5rem;
+    padding-bottom: 2.5rem;
+  }
+
   .brand-name {
     font-size: 1.2rem;
   }
@@ -1543,6 +1711,10 @@ textarea {
     display: none;
   }
 
+  .how-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .status-trigger #health-text {
     max-width: 9ch;
     overflow: hidden;
@@ -1566,5 +1738,12 @@ textarea {
   .pipeline-steps li::after,
   .skeleton span {
     animation: none !important;
+  }
+
+  .helix,
+  .hero-title,
+  .hero-lede {
+    transform: none !important;
+    opacity: 1 !important;
   }
 }

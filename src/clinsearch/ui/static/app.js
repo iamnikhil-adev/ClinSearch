@@ -53,11 +53,20 @@ document.addEventListener('DOMContentLoaded', () => {
   let activeIndexId = '';
 
   // 0. Visual effects
-  let threads = null;
+  let helix = null;
+  let scroller = null;
   if (effects) {
     effects.initBlurText(document.querySelector('[data-blur-text]'));
-    threads = effects.initThreads(document.getElementById('threads-canvas'));
+    helix = effects.initHelix(document.getElementById('helix-canvas'));
     effects.initSpotlight(evidenceContainer, '.evidence-card');
+    effects.initTilt(evidenceContainer, '.evidence-card', 3);
+    effects.initTilt(document.querySelector('.how-steps'), '.how-step', 5);
+    scroller = effects.initScroll({
+      topbar: document.getElementById('topbar'),
+      hero: document.querySelector('.hero'),
+      helix: helix,
+    });
+    effects.observeReveal(document.querySelectorAll('.how-step, .how-title, .how-lede'));
   }
 
   // Theme toggle (the initial theme is applied inline in index.html before paint)
@@ -75,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
       console.warn('Could not save theme preference:', e);
     }
     syncThemeButton();
-    if (threads) threads.refresh();
+    if (helix) helix.refresh();
   });
 
   // Keyboard shortcut label matches the platform
@@ -374,6 +383,10 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsWorkspace.classList.remove('hidden');
     // Clamping is measured only once the cards are laid out
     evidenceContainer.querySelectorAll('.evidence-card').forEach(addPassageToggle);
+    if (effects) {
+      effects.observeReveal(resultsWorkspace.querySelectorAll('.claims-section, .provenance, .evidence-card'));
+    }
+    if (scroller) scroller.update();
     resultsWorkspace.scrollIntoView({ behavior: smoothBehavior(), block: 'start' });
   }
 
