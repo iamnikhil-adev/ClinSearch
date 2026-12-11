@@ -1587,7 +1587,7 @@ textarea {
   transform: scaleX(var(--progress));
 }
 
-/* With JS, the track becomes a blood vessel that fills as the section scrolls in. */
+/* With JS, the track becomes a blood vessel with cells flowing through it. */
 .how-vessel {
   display: none;
 }

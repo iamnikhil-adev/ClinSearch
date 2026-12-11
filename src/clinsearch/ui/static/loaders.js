@@ -543,9 +543,9 @@
   }
 
   // Ambient: run one loader as a page decoration while it is on screen.
-  // `progress()` (0..1) reveals it left to right at full strength; the rest
-  // is drawn faintly, so the section fills in as the reader scrolls.
-  function mount(canvas, name, progress) {
+  // It is drawn at full strength everywhere; it fades in once when it first
+  // scrolls into view.
+  function mount(canvas, name) {
     if (!canvas || !canvas.getContext || !LOADERS[name]) return null;
     const ctx = canvas.getContext('2d');
     let raf = 0;
@@ -568,23 +568,9 @@
       raf = 0;
       if (!w) size();
       const t = reduceMotion.matches ? 1.3 : (now - t0) / 1000;
-      const p = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, progress ? progress() : 1));
       ctx.clearRect(0, 0, w, h);
       ctx.lineCap = 'round';
-      ctx.save();
-      ctx.globalAlpha = 0.22;
       LOADERS[name].draw(ctx, w, h, t, pal);
-      ctx.restore();
-      if (p > 0) {
-        // soft leading edge so the filled part does not end in a hard cut
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, w * p, h);
-        ctx.clip();
-        ctx.clearRect(0, 0, w * p, h);
-        LOADERS[name].draw(ctx, w, h, t, pal);
-        ctx.restore();
-      }
       if (visible && !reduceMotion.matches && !document.hidden) raf = requestAnimationFrame(draw);
     }
 
