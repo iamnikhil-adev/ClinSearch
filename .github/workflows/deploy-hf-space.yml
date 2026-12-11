@@ -54,6 +54,12 @@ jobs:
               commit_message=f"Deploy {os.environ['GITHUB_SHA'][:7]} from GitHub",
               delete_patterns=["*"],
           )
+          # ClinSearch is CPU-only: pin the free CPU tier so the Space never sits on GPU hardware
+          runtime = api.get_space_runtime(space)
+          print(f"Current hardware: {runtime.hardware}, requested: {runtime.requested_hardware}")
+          if "cpu-basic" not in (str(runtime.hardware), str(runtime.requested_hardware)):
+              api.request_space_hardware(space, "cpu-basic")
+              print("Requested cpu-basic hardware.")
           gemini_key = os.environ.get("GEMINI_API_KEY", "")
           if gemini_key:
               api.add_space_secret(space, key="GEMINI_API_KEY", value=gemini_key)
