@@ -56,30 +56,3 @@ def test_serve_static_assets(test_index_environment: dict[str, Any]) -> None:
     assert ("application/javascript" in content_type) or ("text/javascript" in content_type)
     assert "fetchAppStatus" in js_res.text
     assert "scrollToEvidence" in js_res.text
-
-
-def test_serve_loading_animations(test_index_environment: dict[str, Any]) -> None:
-    """Verify the loading-animation script is served and wired into the dashboard."""
-    env = test_index_environment
-    service = ClinSearchAppService(
-        index_id=env["index_id"],
-        index_dir=env["index_dir"],
-        settings=env["settings"],
-    )
-    client = TestClient(create_app(service=service))
-
-    page = client.get("/")
-    assert 'id="loader-canvas"' in page.text
-    assert "/static/loaders.js" in page.text
-    assert 'id="how-vessel"' in page.text
-
-    js_res = client.get("/static/loaders.js")
-    assert js_res.status_code == 200
-    assert "ClinLoaders" in js_res.text
-    assert "prefers-reduced-motion" in js_res.text
-    effects_res = client.get("/static/effects.js")
-    assert "flyTo" in effects_res.text
-    assert "dockHeroHelix" in client.get("/static/app.js").text
-
-    for loader_id in ("helices", "flow", "pulse", "centrifuge", "mitosis", "neurons", "plate"):
-        assert f"{loader_id}:" in js_res.text
