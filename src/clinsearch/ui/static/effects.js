@@ -97,20 +97,6 @@
       return { x: cx + x2 * scale, y: cy + y1 * scale, z: z2, s: scale };
     }
 
-    let fadeGradient = null;
-    let fadeWidth = 0;
-    function edgeFade() {
-      if (!fadeGradient || fadeWidth !== width) {
-        fadeGradient = ctx.createLinearGradient(0, 0, width, 0);
-        fadeGradient.addColorStop(0, 'rgba(0,0,0,0)');
-        fadeGradient.addColorStop(0.12, '#000');
-        fadeGradient.addColorStop(0.88, '#000');
-        fadeGradient.addColorStop(1, 'rgba(0,0,0,0)');
-        fadeWidth = width;
-      }
-      return fadeGradient;
-    }
-
     function draw(now) {
       const t = (now - start) / 1000;
       const intro = Math.min(1, t / 1.8);
@@ -173,12 +159,6 @@
         ctx.strokeStyle = rgba(rungB, Math.min(1, alpha * 1.5));
         ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(it.b.x, it.b.y); ctx.stroke();
       });
-
-      // Fade both ends of the helix inside the canvas. A CSS mask here forced a repaint on every scroll frame.
-      ctx.globalCompositeOperation = 'destination-in';
-      ctx.fillStyle = edgeFade();
-      ctx.fillRect(0, 0, width, height);
-      ctx.globalCompositeOperation = 'source-over';
     }
 
     function loop(now) {
