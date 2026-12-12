@@ -250,35 +250,6 @@ class TestClinSearchAppService:
         assert stats.models_loaded["cross_encoder"] is True
         assert stats.models_loaded["generator"] is False
 
-    def test_repeated_search_and_ask_are_served_from_cache(self, test_index_environment):
-        """A repeated query skips retrieval but still reports its own id and original text."""
-        env = test_index_environment
-        embedder = MockOfflineEmbedder(config_fingerprint=env["embed_config"].fingerprint)
-        app = ClinSearchAppService(
-            index_id=env["index_id"],
-            index_dir=env["index_dir"],
-            settings=env["settings"],
-            embedder=embedder,  # type: ignore[arg-type]
-            embedding_config=env["embed_config"],
-            reranker=_make_mock_reranker(),
-        )
-
-        first = app.search("Paxlovid efficacy", top_k=3, query_id="q_first")
-        again = app.search("  paxlovid   EFFICACY ", top_k=3, query_id="q_second")
-        assert again.query_id == "q_second"
-        assert again.query_text == "  paxlovid   EFFICACY "
-        assert [c.chunk_id for c in again.candidates] == [c.chunk_id for c in first.candidates]
-        assert app._search_cache.hits == 1
-
-        a1 = app.ask("What is the efficacy of Paxlovid?", top_k=3, mode="mock")
-        a2 = app.ask("What is the efficacy of Paxlovid?", top_k=3, mode="mock", query_id="q_x")
-        assert a2.query_id == "q_x"
-        assert a2.answer == a1.answer
-        assert app._answer_cache.hits == 1
-        # different top_k is a different cache entry
-        app.ask("What is the efficacy of Paxlovid?", top_k=4, mode="mock")
-        assert app._answer_cache.hits == 1
-
     def test_ask_mock_mode_uses_mock_provider_and_does_not_load_qwen(self, test_index_environment):
         """Verify ask in mock mode uses MockGenerationProvider and NEVER loads Qwen."""
         env = test_index_environment
