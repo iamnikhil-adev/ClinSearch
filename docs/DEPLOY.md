@@ -61,3 +61,19 @@ run locally with network access:
 uv run python scripts/e2e_smoke.py            # full run, including Qwen
 uv run python scripts/e2e_smoke.py --skip-real
 ```
+
+## Google Cloud Run (alternative to Hugging Face)
+
+The `Deploy to Google Cloud Run` workflow builds the same Dockerfile with Cloud Build and
+serves it on Cloud Run (4 GiB RAM, 2 CPUs, scales to zero when idle; the first request after
+idling takes a minute while the models load).
+
+One-time setup:
+
+1. Create a Google Cloud project with billing enabled (the free tier covers light use).
+2. Enable the APIs: Cloud Run, Cloud Build, Artifact Registry.
+3. Create a service account with roles `Cloud Run Admin`, `Cloud Build Editor`,
+   `Service Account User`, `Storage Admin` and `Artifact Registry Writer`, and create a JSON key.
+4. In the GitHub repository settings add secret `GCP_SA_KEY` (the JSON), variable
+   `GCP_PROJECT_ID`, and optionally variable `GCP_REGION` and secret `GEMINI_API_KEY`.
+5. Run the workflow from the Actions tab. The service URL is printed at the end of the run.
