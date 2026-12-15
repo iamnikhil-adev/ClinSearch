@@ -39,6 +39,11 @@ def convert_beir_corpus_to_documents(
         raw_text = str(item.get("text", "")).strip()
         text = raw_text if raw_text else "No abstract content available."
 
+        # Cap text so title + abstract does not exceed chunker max ceiling (10,000 chars)
+        max_text_len = 9800 - len(title)
+        if len(text) > max_text_len:
+            text = text[:max_text_len].rstrip()
+
         doc = BiomedicalDocument(
             document_id=str_id,
             identifiers=DocumentIdentifiers(provider_id=str_id),

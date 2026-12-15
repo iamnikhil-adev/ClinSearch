@@ -78,7 +78,7 @@ disallow_untyped_defs = false
 disallow_incomplete_defs = false
 
 [[tool.mypy.overrides]]
-module = ["faiss", "beir.*", "tqdm"]
+module = ["faiss", "beir.*", "tqdm", "datasets", "datasets.*"]
 ignore_missing_imports = true
 
 
