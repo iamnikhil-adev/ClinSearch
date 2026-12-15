@@ -1,0 +1,45 @@
+name: Deploy to Google Cloud Run
+
+# Manual deploy: builds the Dockerfile with Cloud Build (models are baked into the image)
+# and runs it on Cloud Run. See docs/DEPLOY.md for the one-time setup.
+#
+# Repository secrets:  GCP_SA_KEY (service account JSON key), GEMINI_API_KEY (optional)
+# Repository variables: GCP_PROJECT_ID, GCP_REGION (optional, default us-central1)
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    if: ${{ vars.GCP_PROJECT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          EXTRA=""
+          if [ -n "$GEMINI_API_KEY" ]; then
+            EXTRA="--set-env-vars=GEMINI_API_KEY=$GEMINI_API_KEY"
+          fi
+          gcloud run deploy clinsearch \
+            --project "$PROJECT" --region "$REGION" \
+            --source . \
+            --port 8000 --memory 4Gi --cpu 2 --cpu-boost \
+            --timeout 300 --concurrency 4 --max-instances 1 \
+            --allow-unauthenticated \
+            $EXTRA
