@@ -204,9 +204,41 @@ def download_and_load_scifact(
     dataset_folder = beir_dir / "scifact"
 
     if not (dataset_folder / "corpus.jsonl").is_file():
-        print("  [Download] Downloading BEIR SciFact dataset...")
+        print("  [Download] Attempting BEIR SciFact download from TU Darmstadt mirror...")
         url = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip"
-        util.download_and_unzip(url, str(beir_dir))
+        try:
+            util.download_and_unzip(url, str(beir_dir))
+        except Exception as exc:
+            print(f"  [Download Notice] TU Darmstadt mirror unreachable ({exc}).")
+            print("  [Download Notice] Fetching BEIR SciFact from Hugging Face Hub...")
+            from datasets import load_dataset
+
+            hf_corpus = load_dataset("BeIR/scifact", "corpus", split="corpus")
+            hf_queries = load_dataset("BeIR/scifact", "queries", split="queries")
+            hf_qrels = load_dataset("BeIR/scifact-qrels", split="test")
+
+            dataset_folder.mkdir(parents=True, exist_ok=True)
+            qrels_dir = dataset_folder / "qrels"
+            qrels_dir.mkdir(parents=True, exist_ok=True)
+
+            with open(dataset_folder / "corpus.jsonl", "w", encoding="utf-8") as f:
+                for row in hf_corpus:
+                    f.write(
+                        json.dumps(
+                            {"_id": str(row["_id"]), "title": row["title"], "text": row["text"]}
+                        )
+                        + "\n"
+                    )
+
+            with open(dataset_folder / "queries.jsonl", "w", encoding="utf-8") as f:
+                for row in hf_queries:
+                    f.write(json.dumps({"_id": str(row["_id"]), "text": row["text"]}) + "\n")
+
+            with open(qrels_dir / "test.tsv", "w", encoding="utf-8") as f:
+                f.write("query-id\tcorpus-id\tscore\n")
+                for row in hf_qrels:
+                    f.write(f"{row['query-id']}\t{row['corpus-id']}\t{row['score']}\n")
+            print(f"  [Download Complete] Saved SciFact BEIR artifacts to {dataset_folder}")
     else:
         print(f"  [Dataset] Found existing BEIR SciFact dataset at {dataset_folder}")
 
