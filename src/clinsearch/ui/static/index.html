@@ -13,6 +13,12 @@
       try { saved = localStorage.getItem('clinsearch-theme'); } catch (e) { saved = null; }
       var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.setAttribute('data-theme', saved || (dark ? 'dark' : 'light'));
+      // The splash shows once per tab session; ?splash=1 shows it again.
+      var seen = null;
+      try { seen = sessionStorage.getItem('clinsearch-splash'); } catch (e) { seen = null; }
+      if (seen && !/[?&]splash=1/.test(location.search)) {
+        document.documentElement.setAttribute('data-splash', 'skip');
+      }
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,8 +26,23 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%230b5d7b%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%276.5%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.6%27/%3E%3Ccircle cx=%2713%27 cy=%2713%27 r=%272.2%27 fill=%27%233ddc84%27/%3E%3Cpath d=%27M18 18l6.5 6.5%27 stroke=%27%23fff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
+  <noscript><style>.splash { display: none; }</style></noscript>
 </head>
 <body>
+  <div class="splash" id="splash" aria-hidden="true">
+    <div class="splash-inner">
+      <svg class="splash-mark brand-mark" viewBox="0 0 32 32">
+        <rect width="32" height="32" rx="9" class="brand-mark-bg"/>
+        <circle cx="13" cy="13" r="6.5" class="brand-mark-ring"/>
+        <circle cx="13" cy="13" r="2.2" class="brand-mark-dot"/>
+        <path d="M18 18l6.5 6.5" class="brand-mark-ring"/>
+      </svg>
+      <p class="splash-name">ClinSearch</p>
+      <p class="splash-tagline">Evidence-grounded biomedical search</p>
+      <canvas class="splash-canvas" id="splash-canvas"></canvas>
+    </div>
+  </div>
+
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/></symbol>
@@ -294,6 +315,7 @@
   <script src="/static/effects.js"></script>
 
   <script src="/static/loaders.js"></script>
+  <script src="/static/splash.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

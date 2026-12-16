@@ -83,3 +83,29 @@ def test_serve_loading_animations(test_index_environment: dict[str, Any]) -> Non
 
     for loader_id in ("helices", "flow", "pulse", "centrifuge", "mitosis", "neurons", "plate"):
         assert f"{loader_id}:" in js_res.text
+
+
+def test_serve_splash_screen(test_index_environment: dict[str, Any]) -> None:
+    """Verify the splash screen is in the page and its script and styles are served."""
+    env = test_index_environment
+    service = ClinSearchAppService(
+        index_id=env["index_id"],
+        index_dir=env["index_dir"],
+        settings=env["settings"],
+    )
+    client = TestClient(create_app(service=service))
+
+    page = client.get("/")
+    assert 'id="splash"' in page.text
+    assert 'id="splash-canvas"' in page.text
+    # The splash script needs the loaders, so it must load after them.
+    assert page.text.index("/static/loaders.js") < page.text.index("/static/splash.js")
+
+    js_res = client.get("/static/splash.js")
+    assert js_res.status_code == 200
+    assert "ClinLoaders" in js_res.text
+    assert "is-leaving" in js_res.text
+
+    css_res = client.get("/static/style.css")
+    assert ".splash.is-leaving" in css_res.text
+    assert "splash-fallback" in css_res.text
