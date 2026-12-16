@@ -1,193 +1,335 @@
-# ClinSearch — Evidence-Grounded Biomedical Literature Search & RAG
+<div align="center">
 
-[![Python](https://img.shields.io/badge/Python-3.13%20%7C%203.14-blue.svg?logo=python&logoColor=white)](pyproject.toml)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.6%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![FAISS](https://img.shields.io/badge/Vector%20Index-FAISS--CPU-00599C.svg)](https://github.com/facebookresearch/faiss)
-[![HuggingFace](https://img.shields.io/badge/LLM-Qwen2.5--1.5B--Instruct-FFD21E.svg?logo=huggingface&logoColor=black)](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI%200.115%2B-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+# 🔬 ClinSearch
+
+### Ask the literature. Read the evidence.
+
+**Hybrid PubMed search, MedCPT reranking, and answers where every claim points to the passage that supports it.**
+
+[![CI](https://github.com/iamnikhil-adev/ClinSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/iamnikhil-adev/ClinSearch/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.14-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/tests-706-brightgreen.svg)](tests/)
+[![Coverage](https://img.shields.io/badge/coverage-92.6%25-brightgreen.svg)](tests/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+<br/>
+[![PyTorch](https://img.shields.io/badge/PyTorch-CPU-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![FAISS](https://img.shields.io/badge/Vector%20Index-FAISS-00599C.svg)](https://github.com/facebookresearch/faiss)
+[![MedCPT](https://img.shields.io/badge/Encoders-MedCPT-FFD21E.svg?logo=huggingface&logoColor=black)](https://huggingface.co/ncbi/MedCPT-Query-Encoder)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![mypy](https://img.shields.io/badge/type%20checking-mypy%20strict-blue.svg)](https://mypy.readthedocs.io/)
-[![Coverage](https://img.shields.io/badge/tests%20coverage-92.15%25-brightgreen.svg)](tests/)
+[![mypy](https://img.shields.io/badge/types-mypy%20strict-2A6DB2.svg)](https://mypy.readthedocs.io/)
 
-ClinSearch is an evidence-grounded biomedical information retrieval and Retrieval-Augmented Generation (RAG) platform designed to support scientific researchers and clinicians in exploring peer-reviewed biomedical literature. Engineered from first principles rather than wrapped in generic AI frameworks, ClinSearch integrates automated PubMed XML ingestion, canonical document persistence, structure-aware chunking, hybrid retrieval (dense MedCPT embeddings + lexical BM25), Reciprocal Rank Fusion (RRF), cross-encoder neural reranking, and citation-grounded answer synthesis. The system enforces strict claim-level passage attribution and deterministic evidence abstention, operating under a strict research-support boundary with no autonomous diagnostic or clinical decision-making capabilities.
+[Quickstart](#-quickstart) ·
+[How it works](#-how-it-works) ·
+[Benchmarks](#-benchmarks) ·
+[CLI](#-command-line) ·
+[API](#-rest-api) ·
+[Docs](#-documentation)
 
-> [!IMPORTANT]
-> **Biomedical Safety & Research Disclaimer**
->
-> **ClinSearch is a biomedical literature research-support system. It is not a diagnostic, treatment, or autonomous clinical decision-making engine.**
->
-> - **Evidence Attribution**: All generated statements are synthesized from retrieved source literature chunks and subjected to deterministic passage-citation verification.
-> - **Deterministic Abstention**: When evidence is missing, contradictory, or insufficient, the system is designed to abstain rather than synthesize unsubstantiated medical claims.
-> - **Professional Oversight**: Outputs represent synthetic summaries of published literature and must be independently verified by qualified healthcare professionals before informing any clinical inquiry or practice.
+<br/>
+
+<img src="docs/images/desktop-light-home.png" alt="ClinSearch home screen with the question box, answer mode and passage controls, and the DNA helix" width="900"/>
+
+</div>
 
 ---
 
-## Architecture
+## ✨ Why ClinSearch
 
-ClinSearch enforces strict separation between data ingestion, corpus persistence, indexing, multi-stage retrieval, cross-encoder reranking, evidence budgeting, generative synthesis, and evaluation.
+Most "chat with PubMed" demos wrap a framework around a vector store and hope the model behaves. ClinSearch is built from first principles in plain Python, so every stage can be read, tested and measured on its own.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🔎 Hybrid retrieval
+Dense **MedCPT** embeddings in **FAISS** plus lexical **BM25**, fused with **Reciprocal Rank Fusion** and reranked by the **MedCPT cross-encoder**.
+
+</td>
+<td width="33%" valign="top">
+
+### 📎 Claim-level citations
+Every sentence of an answer is a claim that cites evidence IDs (`E1`, `E2`, …). A validator rejects any citation that wasn't actually retrieved.
+
+</td>
+<td width="33%" valign="top">
+
+### 🛑 Knows when to stop
+When evidence is missing, or the question asks for medical advice, ClinSearch **abstains** instead of inventing an answer.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🧾 Provable provenance
+Indexes are bound to a SHA-256 digest of an immutable corpus snapshot. Every index file is checksummed before it loads.
+
+</td>
+<td valign="top">
+
+### 📴 Runs offline
+A bundled demo corpus and prebuilt index seed in seconds with **zero** network calls and **zero** model downloads.
+
+</td>
+<td valign="top">
+
+### 🖥️ Three front doors
+One service facade behind a **CLI**, a **FastAPI** REST API and a no-build **vanilla JS** dashboard with light and dark themes.
+
+</td>
+</tr>
+</table>
+
+---
+
+## 📸 See it in action
+
+<div align="center">
+
+<img src="docs/images/desktop-dark-answer.png" alt="Answer view in dark mode: a grounded answer with citation badges, a claim verification table, and the evidence panel with PubMed links and scores" width="900"/>
+
+<sub><b>Answer view (dark theme).</b> The answer on the left, each claim checked against its sources, and the cited passages on the right with PMIDs and relevance scores. Shown with example data.</sub>
+
+<br/><br/>
+
+<img src="docs/images/mobile-light-home.png" alt="Mobile home screen, light theme" width="240"/>
+&nbsp;&nbsp;
+<img src="docs/images/mobile-dark-home.png" alt="Mobile home screen, dark theme" width="240"/>
+&nbsp;&nbsp;
+<img src="docs/images/mobile-dark-answer.png" alt="Mobile answer view, dark theme" width="240"/>
+
+<sub><b>Fully responsive.</b> Home in light and dark, and the answer view on a phone.</sub>
+
+</div>
+
+---
+
+## 📊 By the numbers
+
+| | Metric | Value |
+| :-: | :--- | ---: |
+| 🧪 | Automated tests | **706** across 54 test files |
+| ✅ | Line + branch coverage | **92.6 %** (CI gate: 90 %) |
+| 🐍 | Python source | **97 modules**, ~15,100 lines |
+| 🎨 | Dashboard (HTML / CSS / JS) | ~4,000 lines, no build step |
+| 📚 | Bundled demo corpus | **25** peer-reviewed COVID-19 trial articles → **114** chunks |
+| 🏆 | Best SciFact nDCG@10 (hybrid RRF) | **0.7176** on 300 queries, 5,183 abstracts |
+| 🎯 | Best SciFact Recall@100 (hybrid RRF) | **0.9693** |
+| ⚡ | First-stage query latency on CPU | **≈ 44 ms** per query |
+| 🧰 | CLI subcommands | **11** |
+| 🌐 | REST endpoints | **4** |
+
+---
+
+## 🧠 How it works
+
+### The pipeline at a glance
 
 ```mermaid
 flowchart TD
-    subgraph Data Layer
-        PM[PubMed Entrez API] --> Ingest[PubMed Ingest Pipeline]
-        Ingest --> Corpus[(DocumentCorpus)]
-        Corpus --> Snap[Immutable Corpus Snapshot]
-        Snap --> Chunk[Deterministic Biomedical Chunking]
+    Q([❓ Question]):::q --> QE[MedCPT<br/>Query Encoder]
+    Q --> TOK[Biomedical<br/>Tokenizer]
+    QE --> D[(FAISS<br/>IndexFlatIP)]
+    TOK --> L[(BM25<br/>Inverted Index)]
+    D --> RRF{{Reciprocal Rank<br/>Fusion k=60}}
+    L --> RRF
+    RRF --> CE[MedCPT<br/>Cross-Encoder]
+    CE --> EV[Evidence Packer<br/>E1 … En]
+    EV --> GEN[Answer Engine<br/>Extractive · Gemini · Qwen2.5]
+    GEN --> VAL[/Citation Validator<br/>+ Abstention Gate/]
+    VAL -->|grounded| A([✅ Cited answer]):::ok
+    VAL -->|insufficient| X([🛑 Abstain]):::stop
+
+    classDef q fill:#FDE7DA,stroke:#C2410C,color:#7C2D12
+    classDef ok fill:#DCFCE7,stroke:#15803D,color:#14532D
+    classDef stop fill:#FEE2E2,stroke:#B91C1C,color:#7F1D1D
+```
+
+### Layered architecture
+
+```mermaid
+flowchart TD
+    subgraph DATA["🗂️ Data layer"]
+        PM[PubMed Entrez API] --> ING[Ingest pipeline]
+        ING --> CORP[(Document corpus)]
+        CORP --> SNAP[Immutable snapshot<br/>SHA-256 digest]
+        SNAP --> CHUNK[Structure-aware chunking]
     end
 
-    subgraph Indexing Layer
-        Chunk --> DenseEnc[MedCPT Article Encoder]
-        Chunk --> LexTok[Biomedical Tokenizer & BM25]
-        DenseEnc --> FAISS[(FAISS IndexFlatIP)]
-        LexTok --> BM25[(Inverted Index)]
-        FAISS --> IndexRepo[(Persistent Hybrid Index Repo)]
-        BM25 --> IndexRepo
+    subgraph INDEX["📇 Indexing layer"]
+        CHUNK --> ENC[MedCPT Article Encoder]
+        CHUNK --> BM[BM25 builder]
+        ENC --> FA[(FAISS)]
+        BM --> LX[(Lexical index)]
+        FA --> REPO[(Checksummed index repo)]
+        LX --> REPO
     end
 
-    subgraph Service & Facade Layer
-        CLI[ClinSearch CLI] --> Facade[ClinSearchAppService Facade]
-        REST[FastAPI REST API] --> Facade
-        UI[Interactive Literature Dashboard] --> REST
+    subgraph SERVE["🚪 Service layer"]
+        CLI[CLI] --> FAC[ClinSearchAppService]
+        API[FastAPI] --> FAC
+        UI[Web dashboard] --> API
     end
 
-    subgraph Retrieval Pipeline
-        Facade --> QueryEnc[MedCPT Query Encoder]
-        QueryEnc --> DenseSearch[FAISS Dense Search]
-        Facade --> LexSearch[BM25 Lexical Search]
-        DenseSearch --> Fusion[Reciprocal Rank Fusion]
-        LexSearch --> Fusion
-        Fusion --> CrossEnc[MedCPT Cross-Encoder Reranker]
-        CrossEnc --> Candidates[Reranked Evidence Candidates]
+    subgraph RAG["🧪 Retrieval + generation"]
+        FAC --> RET[Hybrid retrieval + rerank]
+        RET --> PACK[Evidence packing + token budget]
+        PACK --> LLM[Answer engine]
+        LLM --> PARSE[Strict JSON claim parser]
+        PARSE --> CHECK[Citation validation + abstention]
     end
 
-    subgraph Generation & Grounding
-        Candidates --> Resolver[Persistent Chunk Resolver]
-        Resolver --> Packer[Evidence Packer & Token Budgeter]
-        Packer --> GenPrompt[Structured JSON Prompt]
-        GenPrompt --> LLM[Qwen2.5-1.5B / Mock Provider]
-        LLM --> Parser[Strict JSON & Claim Parser]
-        Parser --> Validator[Citation Validator & Abstention Gate]
-        Validator --> Envelope[Grounded RagResponse Envelope]
+    REPO --> RET
+```
+
+### What happens when you press **Ask**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You
+    participant UI as Dashboard
+    participant API as FastAPI
+    participant S as AppService
+    participant R as Retrieval
+    participant G as Answer engine
+    participant V as Validator
+
+    U->>UI: Type a clinical question
+    UI->>API: POST /api/v1/ask
+    API->>S: ask(question, top_k, mode)
+    S->>R: dense + BM25 search
+    R->>R: RRF fusion, cross-encoder rerank
+    R-->>S: ranked passages
+    S->>G: question + evidence E1…En
+    G-->>S: JSON claims with citations
+    S->>V: check every citation
+    alt every claim is supported
+        V-->>UI: grounded answer + evidence
+    else evidence is missing or unsafe
+        V-->>UI: abstention notice
     end
 ```
 
----
+### Answer modes
 
-## Why the Architecture is Deliberately Explicit
-
-Many modern AI prototypes rely on heavy orchestration frameworks (such as LangChain or LlamaIndex). ClinSearch intentionally rejects this approach in favor of explicit, modular Python AI engineering:
-
-1. **Decoupled Failure Surfaces**: Retrieval failures (finding the wrong documents) and generative failures (misinterpreting evidence or hallucinating) are isolated and measured independently.
-2. **Transparent Provenance**: Every output carries immutable cryptographic fingerprints tracing the exact corpus snapshot, query embedding configuration, cross-encoder revision, and generative prompt template.
-3. **Inspectable Ranking Algorithms**: Reciprocal Rank Fusion ($k=60$) and cross-encoder logit ranking are implemented in clean, testable pure functions without hidden framework side effects.
-4. **Safety Verification at System Boundaries**: In high-stakes biomedical informatics, claim citation validation and abstention gates must be first-class architectural components, not buried in prompt strings.
-5. **Deterministic Offline Testability**: Zero-network fixtures allow developers and CI pipelines to test the entire retrieval and RAG lifecycle without external network dependencies.
+| Mode | Engine | Network | Typical speed | Best for |
+| :--- | :--- | :---: | :--- | :--- |
+| **Fast** (default) | Offline extractive answers built from retrieved passages, no LLM | None | Instant after retrieval | Demos, CI, laptops |
+| **Real** + `GEMINI_API_KEY` | Gemini | Google API | A few seconds | Fluent answers on a CPU host |
+| **Real** (no key) | Local `Qwen2.5-1.5B-Instruct`, greedy decoding | Model download once | About a minute or more on CPU | Fully local generation |
 
 ---
 
-## 3-Minute Quickstart
+## 🏆 Benchmarks
 
-ClinSearch includes a pre-packaged demo seed consisting of 25 real peer-reviewed clinical trial articles on COVID-19 antiviral therapeutics along with precomputed MedCPT hybrid index artifacts.
+Measured on the public **[BEIR SciFact](https://github.com/beir-cellar/beir)** benchmark: **300** test queries over **5,183** scientific abstracts, document-level TREC metrics, 10 CPU threads.
 
-### 1. Installation
-Clone the repository and install dependencies using `uv`:
+| Configuration | nDCG@10 | Recall@100 | MRR@10 | Latency / query |
+| :--- | :---: | :---: | :---: | :---: |
+| BM25 only | 0.6647 | 0.8892 | 0.6328 | 43.78 ms |
+| Dense only (MedCPT + FAISS) | 0.7103 | 0.9610 | 0.6713 | 41.92 ms |
+| 🥇 **Hybrid RRF (k = 60)** | **0.7176** | **0.9693** | **0.6855** | 43.59 ms |
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#C2410C"}}}}%%
+xychart-beta
+    title "SciFact nDCG@10 (higher is better)"
+    x-axis ["BM25", "Dense (MedCPT)", "Hybrid RRF"]
+    y-axis "nDCG@10" 0.60 --> 0.75
+    bar [0.6647, 0.7103, 0.7176]
+```
+
+**What this shows**
+
+- 📈 Hybrid RRF beats BM25 by **+0.0529 nDCG@10** and **+0.0801 Recall@100**, and beats dense-only on every metric.
+- 🎯 The BM25 baseline (0.6647) lines up with published BEIR SciFact numbers, which confirms the evaluation harness.
+- ⏱️ First-stage retrieval runs at ≈ 23 queries per second on CPU. The cross-encoder reranker is about **380× slower** on CPU (≈ 16.5 s per query for 30 candidates), so it pays off most with a GPU.
+
+On the bundled grounding benchmark (1 answerable and 2 unanswerable questions), citation validity, coverage, relevance, claim support precision and abstention accuracy all measure **1.00**. It is a small regression fixture, not a claim about arbitrary corpora. Full details are in **[docs/EVALUATION.md](docs/EVALUATION.md)**.
+
+---
+
+## 🚀 Quickstart
+
+> **Requires** Python 3.14 and [`uv`](https://github.com/astral-sh/uv).
+
 ```bash
-git clone https://github.com/user/ClinSearch.git
+# 1. Clone and install
+git clone https://github.com/iamnikhil-adev/ClinSearch.git
 cd ClinSearch
-uv sync --extra dev
-```
+uv sync --python 3.14 --extra dev
 
-### 2. Deterministic Demo Seed (Zero Network Calls)
-Bootstrap the local canonical corpus and precomputed hybrid search index:
-```bash
+# 2. Seed the offline demo corpus and index (0 network calls, 0 model downloads)
 uv run clinsearch demo-seed
-```
-*This step extracts bundled package data, creates verified snapshot `demo_snap_v1`, copies precomputed index `demo_v1`, and verifies SHA-256 checksums with **zero** HTTP requests and **zero** neural weight downloads.*
 
-### 3. Launch Web Dashboard & REST API
-```bash
+# 3. Launch the dashboard and REST API
 uv run clinsearch serve --host 127.0.0.1 --port 8000
 ```
-Open [**http://127.0.0.1:8000**](http://127.0.0.1:8000) in your browser.
+
+Then open **http://127.0.0.1:8000** and try *"Does nirmatrelvir reduce the risk of severe COVID-19?"*
+
+```mermaid
+flowchart LR
+    A["uv sync"] --> B["clinsearch demo-seed<br/>25 docs · 114 chunks"] --> C["clinsearch serve"] --> D["🌐 localhost:8000"]
+```
 
 > [!NOTE]
-> The demo seed is completely offline. For answer generation (`clinsearch ask`), you can select `--mode mock` for instant offline extractive answers built from the retrieved evidence (no LLM), or `--mode real` to run neural inference with `Qwen2.5-1.5B-Instruct`.
+> Searching downloads the pinned MedCPT query encoder and cross-encoder from Hugging Face on first use (about 1.5 GB of RAM once loaded). Seeding the demo needs no network at all.
 
+### 🐳 Docker
 
-### Docker & Hosting
 ```bash
-docker build -t clinsearch . && docker run --rm -p 8000:8000 clinsearch
+docker build -t clinsearch .
+docker run --rm -p 8000:8000 clinsearch
 ```
-See [docs/DEPLOY.md](docs/DEPLOY.md) for automatic deploys to a free Hugging Face Space.
+
+The image uses Python 3.14 and CPU-only PyTorch, bakes the MedCPT models in at build time, and seeds the demo corpus on start. See **[docs/DEPLOY.md](docs/DEPLOY.md)** for automatic deploys to a Hugging Face Space.
 
 ---
 
-## Command-Line Interface (CLI)
+## 💻 Command line
 
-ClinSearch provides a comprehensive CLI for operators and researchers:
+| Command | What it does |
+| :--- | :--- |
+| `clinsearch demo-seed` | Install the bundled corpus and prebuilt index offline |
+| `clinsearch serve` | Start the REST API and dashboard |
+| `clinsearch search "…"` | Hybrid search with cross-encoder reranking |
+| `clinsearch ask "…"` | Evidence-grounded question answering |
+| `clinsearch eval` | Run retrieval or RAG benchmarks |
+| `clinsearch ingest` / `corpus ingest` | Pull PubMed articles by query or PMID |
+| `clinsearch index build` | Build a snapshot-bound hybrid index |
+| `clinsearch info` / `config-check` / `version` | Inspect the runtime and settings |
 
 ```bash
-# Execute multi-stage hybrid search with cross-encoder reranking
 uv run clinsearch search "Paxlovid efficacy in high-risk outpatients" --top-k 5
-
-# Evidence-grounded QA via offline deterministic mock mode
-uv run clinsearch ask "What is the efficacy of Paxlovid?" --mode mock
-
-# Evidence-grounded QA via real local transformer inference
-uv run clinsearch ask "What was the primary endpoint of the EPIC-HR trial?" --mode real
-
-# Output structured JSON response envelope
-uv run clinsearch ask "What is Paxlovid?" --mode mock --json
-
-# Run automated RAG benchmark evaluation
+uv run clinsearch ask "What was the primary endpoint of the EPIC-HR trial?" --mode mock --json
 uv run clinsearch eval --mode rag
-
-# Check application environment and runtime device
-uv run clinsearch info
 ```
 
 ---
 
-## REST API Overview
+## 🌐 REST API
 
-ClinSearch exposes high-performance FastAPI endpoints for headless integration:
+| Method | Endpoint | Purpose |
+| :---: | :--- | :--- |
+| `GET` | `/health` | Status, version, index ID and device. Loads no model weights. |
+| `GET` | `/api/v1/stats` | Chunk counts, index metadata and model state |
+| `POST` | `/api/v1/search` | Hybrid search: `{"query": "...", "top_k": 5}` |
+| `POST` | `/api/v1/ask` | Grounded answer: `{"question": "...", "top_k": 5, "mode": "mock"}` |
 
-### 1. Health Status
-`GET /health`
-```json
-{
-  "status": "healthy",
-  "version": "0.1.0",
-  "index_id": "demo_v1",
-  "device": "cpu"
-}
-```
+<details>
+<summary><b>Example <code>/api/v1/ask</code> request and response</b></summary>
 
-### 2. Multi-Stage Hybrid Search
-`POST /api/v1/search`
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/search \
-  -H "Content-Type: application/json" \
-  -d '{"query": "paxlovid hospitalization reduction", "top_k": 2}'
-```
-
-### 3. Evidence-Grounded Question Answering
-`POST /api/v1/ask`
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/ask \
   -H "Content-Type: application/json" \
-  -d '{
-    "question": "What was the observed efficacy of nirmatrelvir/ritonavir in the EPIC-HR trial?",
-    "top_k": 3,
-    "mode": "mock"
-  }'
+  -d '{"question": "What was the efficacy of nirmatrelvir/ritonavir in EPIC-HR?", "top_k": 3, "mode": "mock"}'
 ```
 
-**Example Structured Response**:
 ```json
 {
-  "query_id": "query_7e2a91b4",
-  "question": "What was the observed efficacy of nirmatrelvir/ritonavir in the EPIC-HR trial?",
   "answer": "Nirmatrelvir plus ritonavir reduced COVID-19-related hospitalization or death by 89% in high-risk outpatients. [E1]",
   "claims": [
     {
@@ -196,15 +338,12 @@ curl -X POST http://127.0.0.1:8000/api/v1/ask \
       "citations": ["E1"]
     }
   ],
-  "citations": ["E1"],
   "evidence": [
     {
       "evidence_id": "E1",
-      "chunk_id": "chk_35172054_0001",
       "document_id": "35172054",
-      "text": "Among high-risk outpatients with Covid-19, treatment with nirmatrelvir plus ritonavir resulted in an 89% lower risk of hospitalization or death than placebo...",
+      "text": "Among high-risk outpatients with Covid-19, treatment with nirmatrelvir plus ritonavir resulted in an 89% lower risk ...",
       "retrieval_rank": 1,
-      "retrieval_score": 5.421,
       "source_stage": "reranked"
     }
   ],
@@ -213,74 +352,88 @@ curl -X POST http://127.0.0.1:8000/api/v1/ask \
 }
 ```
 
----
-
-## Engineering Highlights
-
-- **Canonical Pydantic Envelopes**: Strict type annotations and runtime data validation using Pydantic models.
-- **Deterministic Snapshot Binding**: Indexes are cryptographically tied to immutable corpus snapshots via a 64-character SHA-256 digest (`snapshot_digest`), preventing index drift.
-- **Asymmetric Biomedical Embeddings**: Employs `ncbi/MedCPT-Article-Encoder` for passages and `ncbi/MedCPT-Query-Encoder` for queries with normalized cosine-compatible vector geometries.
-- **Exact Vector Search**: Native FAISS `IndexFlatIP` provides exact nearest-neighbor search, eliminating approximate-search recall degradation.
-- **Reciprocal Rank Fusion (RRF)**: Combines dense semantic generalization with lexical BM25 exact term matching ($k_{rrf}=60$).
-- **Cross-Encoder Neural Reranking**: Domain-specific sentence-pair scoring using `ncbi/MedCPT-Cross-Encoder`.
-- **Persistent Chunk Resolver**: Direct zero-copy disk access to passage text via indexed `chunks.jsonl` offsets.
-- **Atomic Index Persistence**: Strict directory manifests with SHA-256 verification of all index files before initialization.
-- **Thread-Safe Lazy Lifecycle**: Instant application startup with zero neural weights loaded until first inference, protected by concurrency locks.
-- **Claim-Level Citation Validation**: Deterministic post-generation verification ensuring every claim resolves to an exact retrieved passage ID.
-- **Multi-Stage Abstention**: Supports both deterministic pre-generation threshold abstention and model-declared evidence insufficiency.
+</details>
 
 ---
 
-## Technology Stack & Architectural Invariants
+## 🧱 Tech stack
 
-| Layer | Technology | Purpose | Architectural Invariant |
-| :--- | :--- | :--- | :--- |
-| **Domain Models** | Pydantic v2 | Typed validation boundaries | All core models are frozen (immutable); extra fields forbidden. |
-| **Corpus Persistence** | JSON Filesystem Store | Canonical document storage | Primary document IDs and DOIs are strictly unique. |
-| **Snapshots** | SHA-256 Digest | Immutable dataset versioning | Index builds require authoritatively verified snapshot digests. |
-| **Dense Embeddings** | MedCPT Article & Query | Domain neural representations | Pinned revision; unit L2-normalized 768-d float32 vectors. |
-| **Dense Indexing** | FAISS `IndexFlatIP` | Exact vector retrieval | Exact inner product search; 1:1 row alignment to chunk IDs. |
-| **Lexical Indexing** | Okapi BM25 | Keyword & entity matching | Tokenizer preserves clinical abbreviations and gene symbols. |
-| **Fusion** | Reciprocal Rank Fusion | Hybrid score aggregation | Order-preserving tie-breaking: `(-score, chunk_id)`. |
-| **Reranking** | MedCPT Cross-Encoder | Pairwise relevance scoring | Raw classification logits used directly as ranking signal. |
-| **Generation** | Qwen2.5-1.5B-Instruct | Evidence synthesis & QA | Greedy decoding (`temperature=0.0`) for deterministic output. |
-| **API Framework** | FastAPI & Uvicorn | REST routing & documentation | Zero neural model weights loaded during `/health` probes. |
-| **Frontend** | Vanilla HTML5 / CSS3 / ES6 | Interactive research UI | Served as static assets; zero external npm/build dependencies. |
-| **Packaging** | `uv` & Hatchling | Dependency & package management | Bundled demo XML and index artifacts verified in built wheels. |
+| Layer | Technology | Guarantee |
+| :--- | :--- | :--- |
+| Domain models | Pydantic v2 | Frozen models, extra fields forbidden |
+| Snapshots | SHA-256 digest | Indexes only build on verified snapshots |
+| Dense retrieval | MedCPT Article + Query encoders, FAISS `IndexFlatIP` | Pinned revisions, exact inner-product search |
+| Lexical retrieval | Okapi BM25 (`k1 = 1.5`, `b = 0.75`) | Tokenizer keeps clinical abbreviations and gene symbols |
+| Fusion | Reciprocal Rank Fusion (`k = 60`) | Deterministic tie-break on `(-score, chunk_id)` |
+| Reranking | MedCPT Cross-Encoder | Raw logits used as the ranking signal |
+| Generation | Extractive · Gemini · Qwen2.5-1.5B-Instruct | `temperature = 0` for Qwen |
+| API | FastAPI + Uvicorn | `/health` never loads model weights |
+| Frontend | Vanilla HTML / CSS / JS | No npm, no build step |
+| Packaging | `uv` + Hatchling, Docker | Demo data verified inside the built wheel |
 
----
+### Where the code lives
 
-## Limitations & System Boundaries
-
-- **Demo Corpus Scope**: The bundled demo dataset contains 25 peer-reviewed trials (114 chunks) focused on COVID-19 antiviral therapies. Queries outside this domain will return low relevance scores and trigger abstention.
-- **Hardware Profile for Real Generation**: In `real` generation mode, running `Qwen2.5-1.5B-Instruct` on CPU requires sufficient system memory and may take several seconds per query. CUDA GPU acceleration is automatically utilized when available.
-- **Non-Diagnostic Scope**: ClinSearch does not provide clinical diagnoses, individualized patient recommendations, or treatment plans.
-- **Container Environment**: The container specification is verified via static analysis; live container builds require a host Docker daemon.
-
----
-
-## Technical Documentation
-
-- [**System Architecture Reference**](docs/ARCHITECTURE.md): Exhaustive 30-section technical specification of all subsystems, models, algorithms, and failure modes.
-- [**Empirical Evaluation Report**](docs/EVALUATION.md): Benchmark results, metric definitions (Recall@k, nDCG@k, Citation Validity, Abstention Accuracy), and reproducibility commands.
-- [**Interviewer & Demo Guide**](docs/DEMO.md): Step-by-step walkthrough for live demonstrations, technical interviews, and sample queries.
+```mermaid
+pie showData
+    title Python source lines by package
+    "data (ingest, corpus, chunking, embeddings, indexes)" : 8279
+    "generation" : 1778
+    "evaluation" : 1748
+    "retrieval" : 891
+    "service" : 451
+    "api" : 383
+    "reranking" : 298
+    "demo" : 276
+    "core" : 198
+```
 
 ---
 
-## Code Quality & Verification
+## ⚠️ Safety and scope
 
-ClinSearch maintains strict engineering standards:
+> [!IMPORTANT]
+> **ClinSearch is a literature research-support tool. It is not a diagnostic, treatment or clinical decision-making system.**
+>
+> - **Attributed:** every statement is drawn from retrieved passages and its citations are checked.
+> - **Abstains:** when evidence is missing, contradictory or insufficient, it says so instead of answering.
+> - **Needs oversight:** outputs summarise published literature and must be verified by qualified professionals before informing any clinical decision.
+
+**Known limits**
+
+- The demo corpus covers 25 COVID-19 antiviral trials. Questions outside that domain score low and usually trigger abstention.
+- Local Qwen generation on CPU is slow. Use Fast mode or set `GEMINI_API_KEY` for quick answers.
+- The cross-encoder is the slowest stage on CPU and benefits most from a GPU.
+
+---
+
+## 🧪 Quality checks
 
 ```bash
-# Code Formatting Check
-uv run ruff format --check .
-
-# Linting
-uv run ruff check .
-
-# Static Type Verification
-uv run mypy src tests
-
-# Test Suite with Coverage Enforcement (655 tests, >=90% coverage)
-uv run pytest --cov=clinsearch --cov-report=term-missing --cov-fail-under=90
+uv run ruff format --check .   # formatting
+uv run ruff check .            # linting
+uv run mypy src tests          # strict type checking
+uv run pytest --cov=clinsearch --cov-fail-under=90   # 706 tests, 92.6% coverage
 ```
+
+CI runs all four on every push and pull request to `main`.
+
+---
+
+## 📖 Documentation
+
+| Guide | What's inside |
+| :--- | :--- |
+| 🏗️ [Architecture reference](docs/ARCHITECTURE.md) | 30 sections covering every subsystem, algorithm and failure mode |
+| 📏 [Evaluation report](docs/EVALUATION.md) | Metric definitions, SciFact ablation and how to reproduce it |
+| 🎤 [Demo guide](docs/DEMO.md) | A step-by-step walkthrough with sample queries |
+| ☁️ [Deployment](docs/DEPLOY.md) | Docker image and Hugging Face Space setup |
+
+---
+
+## 📄 License
+
+Released under the **[MIT License](LICENSE)**. © 2026 Nikhil Chandwani.
+
+<div align="center">
+<sub>Built with MedCPT, FAISS, FastAPI and a lot of PubMed abstracts.</sub>
+</div>
