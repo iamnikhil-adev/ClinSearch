@@ -433,9 +433,7 @@ def measure_reranker_throughput(
     sample_pairs = candidate_pairs[: batch_size * 5]
     if len(sample_pairs) < batch_size * 5:
         # Repeat to ensure 5 full batches
-        sample_pairs = (sample_pairs * (batch_size * 5 // len(sample_pairs) + 1))[
-            : batch_size * 5
-        ]
+        sample_pairs = (sample_pairs * (batch_size * 5 // len(sample_pairs) + 1))[: batch_size * 5]
 
     reranker._ensure_initialized()
     tokenizer = reranker._tokenizer
@@ -522,9 +520,7 @@ def run_configuration_4_with_checkpoints(
 
             latencies = dict(base_res.stage_latencies_ms)
             latencies["rerank_latency_ms"] = rerank_latency
-            latencies["total_latency_ms"] = (
-                latencies.get("total_latency_ms", 0.0) + rerank_latency
-            )
+            latencies["total_latency_ms"] = latencies.get("total_latency_ms", 0.0) + rerank_latency
 
             new_res = RetrievalResult(
                 query_id=base_res.query_id,
