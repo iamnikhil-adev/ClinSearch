@@ -662,9 +662,7 @@ def run_scifact_benchmark(
             "python": platform.python_version(),
         },
         "summary": ablation_summary,
-        "per_configuration_reports": {
-            k: v.model_dump(mode="json") for k, v in reports.items()
-        },
+        "per_configuration_reports": {k: v.model_dump(mode="json") for k, v in reports.items()},
     }
 
     results_file.write_text(json.dumps(serialized_data, indent=2), encoding="utf-8")
