@@ -22,6 +22,14 @@ ClinSearch is an evidence-grounded biomedical information retrieval and Retrieva
 
 ---
 
+## Dashboard Preview
+
+<p align="center">
+  <img src="docs/images/dashboard.png" alt="ClinSearch dashboard" width="100%" />
+</p>
+
+---
+
 ## Architecture
 
 ClinSearch enforces strict separation between data ingestion, corpus persistence, indexing, multi-stage retrieval, cross-encoder reranking, evidence budgeting, generative synthesis, and evaluation.
@@ -90,7 +98,9 @@ Many modern AI prototypes rely on heavy orchestration frameworks (such as LangCh
 ClinSearch includes a pre-packaged demo seed consisting of 25 real peer-reviewed clinical trial articles on COVID-19 antiviral therapeutics along with precomputed MedCPT hybrid index artifacts.
 
 ### 1. Installation
+
 Clone the repository and install dependencies using `uv`:
+
 ```bash
 git clone https://github.com/user/ClinSearch.git
 cd ClinSearch
@@ -98,26 +108,32 @@ uv sync --extra dev
 ```
 
 ### 2. Deterministic Demo Seed (Zero Network Calls)
+
 Bootstrap the local canonical corpus and precomputed hybrid search index:
+
 ```bash
 uv run clinsearch demo-seed
 ```
-*This step extracts bundled package data, creates verified snapshot `demo_snap_v1`, copies precomputed index `demo_v1`, and verifies SHA-256 checksums with **zero** HTTP requests and **zero** neural weight downloads.*
+
+_This step extracts bundled package data, creates verified snapshot `demo_snap_v1`, copies precomputed index `demo_v1`, and verifies SHA-256 checksums with **zero** HTTP requests and **zero** neural weight downloads._
 
 ### 3. Launch Web Dashboard & REST API
+
 ```bash
 uv run clinsearch serve --host 127.0.0.1 --port 8000
 ```
+
 Open [**http://127.0.0.1:8000**](http://127.0.0.1:8000) in your browser.
 
 > [!NOTE]
 > The demo seed is completely offline. For answer generation (`clinsearch ask`), you can select `--mode mock` for instant offline extractive answers built from the retrieved evidence (no LLM), or `--mode real` to run neural inference with `Qwen2.5-1.5B-Instruct`.
 
-
 ### Docker & Hosting
+
 ```bash
 docker build -t clinsearch . && docker run --rm -p 8000:8000 clinsearch
 ```
+
 See [docs/DEPLOY.md](docs/DEPLOY.md) for automatic deploys to a free Hugging Face Space.
 
 ---
@@ -153,7 +169,9 @@ uv run clinsearch info
 ClinSearch exposes high-performance FastAPI endpoints for headless integration:
 
 ### 1. Health Status
+
 `GET /health`
+
 ```json
 {
   "status": "healthy",
@@ -164,7 +182,9 @@ ClinSearch exposes high-performance FastAPI endpoints for headless integration:
 ```
 
 ### 2. Multi-Stage Hybrid Search
+
 `POST /api/v1/search`
+
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/search \
   -H "Content-Type: application/json" \
@@ -172,7 +192,9 @@ curl -X POST http://127.0.0.1:8000/api/v1/search \
 ```
 
 ### 3. Evidence-Grounded Question Answering
+
 `POST /api/v1/ask`
+
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/ask \
   -H "Content-Type: application/json" \
@@ -184,6 +206,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/ask \
 ```
 
 **Example Structured Response**:
+
 ```json
 {
   "query_id": "query_7e2a91b4",
@@ -233,20 +256,20 @@ curl -X POST http://127.0.0.1:8000/api/v1/ask \
 
 ## Technology Stack & Architectural Invariants
 
-| Layer | Technology | Purpose | Architectural Invariant |
-| :--- | :--- | :--- | :--- |
-| **Domain Models** | Pydantic v2 | Typed validation boundaries | All core models are frozen (immutable); extra fields forbidden. |
-| **Corpus Persistence** | JSON Filesystem Store | Canonical document storage | Primary document IDs and DOIs are strictly unique. |
-| **Snapshots** | SHA-256 Digest | Immutable dataset versioning | Index builds require authoritatively verified snapshot digests. |
-| **Dense Embeddings** | MedCPT Article & Query | Domain neural representations | Pinned revision; unit L2-normalized 768-d float32 vectors. |
-| **Dense Indexing** | FAISS `IndexFlatIP` | Exact vector retrieval | Exact inner product search; 1:1 row alignment to chunk IDs. |
-| **Lexical Indexing** | Okapi BM25 | Keyword & entity matching | Tokenizer preserves clinical abbreviations and gene symbols. |
-| **Fusion** | Reciprocal Rank Fusion | Hybrid score aggregation | Order-preserving tie-breaking: `(-score, chunk_id)`. |
-| **Reranking** | MedCPT Cross-Encoder | Pairwise relevance scoring | Raw classification logits used directly as ranking signal. |
-| **Generation** | Qwen2.5-1.5B-Instruct | Evidence synthesis & QA | Greedy decoding (`temperature=0.0`) for deterministic output. |
-| **API Framework** | FastAPI & Uvicorn | REST routing & documentation | Zero neural model weights loaded during `/health` probes. |
-| **Frontend** | Vanilla HTML5 / CSS3 / ES6 | Interactive research UI | Served as static assets; zero external npm/build dependencies. |
-| **Packaging** | `uv` & Hatchling | Dependency & package management | Bundled demo XML and index artifacts verified in built wheels. |
+| Layer                  | Technology                 | Purpose                         | Architectural Invariant                                         |
+| :--------------------- | :------------------------- | :------------------------------ | :-------------------------------------------------------------- |
+| **Domain Models**      | Pydantic v2                | Typed validation boundaries     | All core models are frozen (immutable); extra fields forbidden. |
+| **Corpus Persistence** | JSON Filesystem Store      | Canonical document storage      | Primary document IDs and DOIs are strictly unique.              |
+| **Snapshots**          | SHA-256 Digest             | Immutable dataset versioning    | Index builds require authoritatively verified snapshot digests. |
+| **Dense Embeddings**   | MedCPT Article & Query     | Domain neural representations   | Pinned revision; unit L2-normalized 768-d float32 vectors.      |
+| **Dense Indexing**     | FAISS `IndexFlatIP`        | Exact vector retrieval          | Exact inner product search; 1:1 row alignment to chunk IDs.     |
+| **Lexical Indexing**   | Okapi BM25                 | Keyword & entity matching       | Tokenizer preserves clinical abbreviations and gene symbols.    |
+| **Fusion**             | Reciprocal Rank Fusion     | Hybrid score aggregation        | Order-preserving tie-breaking: `(-score, chunk_id)`.            |
+| **Reranking**          | MedCPT Cross-Encoder       | Pairwise relevance scoring      | Raw classification logits used directly as ranking signal.      |
+| **Generation**         | Qwen2.5-1.5B-Instruct      | Evidence synthesis & QA         | Greedy decoding (`temperature=0.0`) for deterministic output.   |
+| **API Framework**      | FastAPI & Uvicorn          | REST routing & documentation    | Zero neural model weights loaded during `/health` probes.       |
+| **Frontend**           | Vanilla HTML5 / CSS3 / ES6 | Interactive research UI         | Served as static assets; zero external npm/build dependencies.  |
+| **Packaging**          | `uv` & Hatchling           | Dependency & package management | Bundled demo XML and index artifacts verified in built wheels.  |
 
 ---
 
